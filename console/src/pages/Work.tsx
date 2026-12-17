@@ -7,6 +7,8 @@ import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/sheet';
 import { Input, Textarea } from '@/components/ui/textarea';
 import { act, Empty, ExtLink, KindBadge, PageHeader, Row, Section, Table, type Tone } from '@/components/common';
+import { PipelineFlow } from '@/pages/Map';
+import { useInsights } from '@/lib/insights';
 
 const KINDS = ['build', 'review', 'design', 'plan', 'ask'];
 const TASK_TONE: Record<string, Tone> = { proposed: 'warn', queued: 'run', started: 'run', done: 'ok', blocked: 'warn', failed: 'bad', skipped: 'neutral' };
@@ -141,6 +143,7 @@ export function WorkPage({ state, refresh }: { state: State; refresh: () => void
   const name = (id: string) => state.projects.find((p) => p.id === id)?.name || id;
   const active = state.pipelines.filter((e) => e.stage !== 'merged');
   const merged = state.pipelines.filter((e) => e.stage === 'merged').slice(0, 10);
+  const flow = useInsights().data?.flow;
   return (
     <>
       <PageHeader title="Work" sub={plan ? `Plan for ${plan.day}` : 'No plan yet today'}>
@@ -192,6 +195,7 @@ export function WorkPage({ state, refresh }: { state: State; refresh: () => void
           </Section>
 
           <Section title="Pipeline" count={active.length}>
+            {flow && <PipelineFlow steps={flow} />}
             <p className="mb-3 text-xs text-muted-foreground">
               Every PR an agent opens gets a second agent's review, up to two rounds of fixes, then CI. {autoNames(state)}{state.autoMergeOn ? '' : ' Auto-merge is switched off for all projects.'}
             </p>

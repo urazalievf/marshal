@@ -6,6 +6,31 @@ import { canAct, isOwner, useMe } from '@/lib/me';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { act, Empty, PageHeader, Section, Tag } from '@/components/common';
+import { ChartCard, Lines, pointsAsRows, type Series } from '@/components/charts';
+import { dayLabel, useInsights, type Point } from '@/lib/insights';
+
+const WORTH: Series[] = [{ key: 'value', label: 'Net worth', color: 'var(--series-1)' }];
+const SPENT: Series[] = [{ key: 'value', label: 'Spent this month', color: 'var(--series-1)' }];
+
+// Net worth and this month's spending, one point a day from Marshal's own history; blurred with amounts hidden.
+function Trend({ worth, spent }: { worth: Point[]; spent: Point[] }) {
+  const has = (p: Point[]) => p.filter((x) => x.value != null);
+  const empty = 'Fills in from today, one point a day.';
+  const money = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+  const table = (p: Point[], label: string) => ({ columns: ['Day', label], rows: has(p).map((x) => [dayLabel(x.day), money(x.value as number)]) });
+  return (
+    <Section title="Trend, last 60 days">
+      <div className="amount grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Net worth" table={table(worth, 'Net worth')} empty={has(worth).length ? null : empty}>
+          <Lines rows={pointsAsRows(worth)} series={WORTH} fit prefix="$" fmt={money} />
+        </ChartCard>
+        <ChartCard title="Spent this month" sub="Resets each month" table={table(spent, 'Spent')} empty={has(spent).length ? null : empty}>
+          <Lines rows={pointsAsRows(spent)} series={SPENT} prefix="$" fmt={money} />
+        </ChartCard>
+      </div>
+    </Section>
+  );
+}
 
 const usd = (n: number | null | undefined, cents = false) => (n === null || n === undefined ? 'n/a'
   : n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: cents ? 2 : 0, minimumFractionDigits: cents ? 2 : 0 }));
@@ -120,6 +145,7 @@ function Setup({ money, refresh }: { money: Money; refresh: () => void }) {
 export function MoneyPage() {
   const me = useMe();
   const { data, error, refresh } = usePoll<Money>('/api/money', 30000);
+  const trend = useInsights().data?.money;
   const s = data?.snapshot;
   const kinds = s ? (Object.keys(KIND) as MoneyAccount['kind'][]).map((k) => ({ k, list: s.accounts.filter((a) => a.kind === k) })).filter((g) => g.list.length) : [];
   const sum = (k: MoneyAccount['kind']) => s?.accounts.filter((a) => a.kind === k).reduce((n, a) => n + a.balance, 0) ?? 0;
@@ -152,6 +178,7 @@ export function MoneyPage() {
                 </div>
 
                 {s.month.categories.length > 0 && <Section title="Where it went this month"><Categories list={s.month.categories} /></Section>}
+                {trend && <Trend worth={trend.netWorth} spent={trend.spent} />}
 
                 <div className="grid gap-x-6 md:grid-cols-2">
                   <Section title="Due in the next two weeks" count={s.upcoming.length}>

@@ -29,6 +29,14 @@
   --ok: #23845a;
   --warn: #b26e00;
   --run: #2c64d6;
+  /* Chart series, in a fixed order checked for color blindness on this card color; axis and grid ink. */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --series-4: #f2a600;
+  --series-5: #ee7fac;
+  --grid: #e8ebf0;
+  --axis: #c2c8d2;
 }
 
 .dark {
@@ -54,6 +62,13 @@
   --ok: #4cc38a;
   --warn: #f0b23e;
   --run: #6e9bf2;
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --series-4: #d28e05;
+  --series-5: #e24d8b;
+  --grid: rgb(255 255 255 / 0.07);
+  --axis: rgb(255 255 255 / 0.2);
 }
 
 @theme inline {

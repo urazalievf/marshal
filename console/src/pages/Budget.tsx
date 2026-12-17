@@ -1,6 +1,41 @@
 import type { State } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { PageHeader, Section } from '@/components/common';
+import { ChartCard, Lines, MODEL_SERIES, StackedBars, num, pointsAsRows, type Series } from '@/components/charts';
+import { dayLabel, useInsights, type DayRow } from '@/lib/insights';
+
+// The models that show up in these days, in their fixed order and colors.
+const used = (rows: DayRow[]) => MODEL_SERIES.filter((s) => rows.some((r) => Number(r[s.key]) > 0));
+const stackTable = (rows: DayRow[], series: Series[]) => ({ columns: ['Day', ...series.map((s) => s.label), 'Total'],
+  rows: rows.map((r) => [dayLabel(r.day), ...series.map((s) => Number(r[s.key]) || 0), series.reduce((a, s) => a + (Number(r[s.key]) || 0), 0)]) });
+
+function Trends() {
+  const b = useInsights().data?.budget;
+  if (!b) return null;
+  const runs = used(b.runs);
+  const tokens = used(b.tokens);
+  const ci = b.ci.filter((p) => p.value != null);
+  const ciSeries: Series[] = [{ key: 'value', label: 'Projected minutes', color: 'var(--series-1)' }];
+  return (
+    <Section title="Trends">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard title="Agent runs per day" sub="Last 30 days, by model" series={runs} table={stackTable(b.runs, runs)}
+          empty={runs.length ? null : 'No agent runs in the last 30 days.'}>
+          <StackedBars rows={b.runs} series={runs} unit="runs" />
+        </ChartCard>
+        <ChartCard title="Output tokens per day" sub="Last 7 days, in thousands, by model" series={tokens} table={stackTable(b.tokens, tokens)}
+          empty={tokens.length ? null : 'No usage read in the last 7 days.'}>
+          <StackedBars rows={b.tokens} series={tokens} unit="K tokens" />
+        </ChartCard>
+        <ChartCard className="lg:col-span-2" title="CI minutes this month, projected" sub={`Where the month is heading, against the ${num(b.ciFree)} free minutes. One point a day.`}
+          table={{ columns: ['Day', 'Projected minutes'], rows: ci.map((p) => [dayLabel(p.day), p.value]) }}
+          empty={ci.length ? null : 'Fills in from today, one point a day.'}>
+          <Lines rows={pointsAsRows(b.ci)} series={ciSeries} integer refLine={{ value: b.ciFree, label: 'Free' }} />
+        </ChartCard>
+      </div>
+    </Section>
+  );
+}
 
 function Meter({ label, value, max, hint }: { label: string; value: number; max?: number; hint?: string }) {
   const pct = max ? Math.min(100, Math.round((value / max) * 100)) : 0;
@@ -28,9 +63,10 @@ export function BudgetPage({ state }: { state: State }) {
   const tokens = Object.entries(b.tokens).sort((a, c) => c[1] - a[1]);
   return (
     <>
-      <PageHeader title="Budget" sub="This week, and this month's CI minutes" />
+      <PageHeader title="Budget" sub="Runs, tokens and CI minutes: the trend, this week and this month" />
       <div className="scrollbar-thin flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1040px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
+          <Trends />
           <Section title="Agent runs, last 7 days">
             <div className="grid gap-3 sm:grid-cols-3">
               <Meter label="Fable runs" value={b.weekRuns.fable || 0} max={b.caps.fable} hint="Reviews, design and plans. At the cap, reviews go to Sonnet, design and plans to Opus." />

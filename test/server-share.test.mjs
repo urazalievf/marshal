@@ -200,6 +200,21 @@ test('only the owner merges a PR that is red on GitHub, and only with anyway', (
   assert.deepEqual(merged.splice(0), [site.url]);
 });
 
+test('the map and the graphs: each part only for those who may see it', () => {
+  const d = makeDeps({ chiefNow: () => ({ up: true, state: 'ready' }) });
+  writeJson(paths().runs, [{ id: 'r1', project: 'website', kind: 'build', model: 'opus', status: 'done', startedAt: new Date().toISOString() }]);
+  const own = d.insights();
+  assert.deepEqual(Object.keys(own).sort(), ['budget', 'flow', 'life', 'money', 'org', 'projects']);
+  assert.deepEqual(own.org.branches.map((b) => b.id), ['work', 'life', 'own']);
+  assert.equal(own.org.chief.state, 'idle');
+  assert.equal(own.budget.runs.length, 30);
+  assert.equal(own.budget.runs.at(-1).opus, 1);
+  const partner = d.insights(PARTNER);
+  assert.deepEqual(Object.keys(partner).sort(), ['flow', 'money', 'org', 'projects']);
+  assert.deepEqual(partner.org.branches.map((b) => b.id), ['work', 'own']);
+  assert.deepEqual(d.insights(GUEST), {});
+});
+
 test('fix: a viewer, or anyone without Projects, cannot merge', () => {
   const site = pr('website', 7);
   ready(site);

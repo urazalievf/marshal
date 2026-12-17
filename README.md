@@ -13,6 +13,8 @@ day. Everything waits for your OK before it leaves your Mac: Marshal never sends
 - **CI:** every merge's CI and deploys watched, a failure on Today with the step that broke and a one-click fix, and
   your workflows run on your Mac for free when GitHub gives them no runner.
 - **Life:** mail, calendar, reminders, deadlines, a money page and a coach, all optional.
+- **Map and graphs:** see who works for whom and what each agent is doing, the pull request pipeline as a flow, and
+  graphs of runs, tokens, CI minutes, merges, evenings and money, each with a table view.
 - **Sharing:** give a partner their own link to the console, limited to the areas you pick.
 
 ## What you need

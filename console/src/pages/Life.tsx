@@ -16,6 +16,8 @@ import { Modal, Sheet, SheetContent } from '@/components/ui/sheet';
 import { Tip } from '@/components/ui/tooltip';
 import { act, AREA_LABEL, AREA_ORDER, AreaFilter, Empty, Markdown, PageHeader, Section, Tag, type Tone } from '@/components/common';
 import { canAct, canSee, isOwner, useMe } from '@/lib/me';
+import { ChartCard, Lines, ScoreStrip, StackedBars, type Series } from '@/components/charts';
+import { dayLabel as shortDay, useInsights, type DayRow } from '@/lib/insights';
 
 const DAY = 86_400_000;
 const noon = (ymd: string) => new Date(`${ymd}T12:00:00`);
@@ -132,6 +134,34 @@ function Agenda({ events, today }: { events: AgendaEvent[]; today: string }) {
 }
 
 const TOUCH = { orders: 'Morning orders', lunch: 'Lunch check', mirror: 'Evening mirror' } as const;
+
+const MOOD: Series[] = [{ key: 'mood', label: 'Mood', color: 'var(--series-1)' }, { key: 'energy', label: 'Energy', color: 'var(--series-2)' }];
+const SLEEP: Series[] = [{ key: 'sleep', label: 'Sleep', color: 'var(--series-1)' }];
+
+// His evenings over 30 days: the five habits as squares, mood and energy (1 to 5), and hours of sleep.
+function Evenings({ rows }: { rows: DayRow[] }) {
+  const logged = rows.filter((r) => ['w', 'd', 't', 'm', 's', 'mood', 'energy', 'sleep'].some((k) => r[k] != null));
+  const empty = logged.length ? null : 'Nothing logged yet. Answer the evening mirror and this fills in.';
+  const table = (keys: string[], labels: string[]) => ({ columns: ['Day', ...labels], rows: logged.map((r) => [shortDay(r.day), ...keys.map((k) => r[k])]) });
+  return (
+    <Section title="Your evenings, last 30 days">
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ChartCard className="private lg:col-span-2" title="The five" sub="A filled square is a yes; an outlined one, a day not logged."
+          table={table(BITS.map((b) => b.k), BITS.map((b) => b.tip))} empty={empty}>
+          <ScoreStrip rows={rows} habits={BITS} />
+        </ChartCard>
+        <ChartCard className="private" title="Mood and energy" sub="1 to 5" series={MOOD} table={table(['mood', 'energy'], ['Mood', 'Energy'])}
+          empty={logged.some((r) => r.mood != null || r.energy != null) ? null : empty || 'No mood or energy logged yet.'}>
+          <Lines rows={rows} series={MOOD} yMin={0} yMax={5} integer />
+        </ChartCard>
+        <ChartCard className="private" title="Sleep" sub="Hours a night" table={table(['sleep'], ['Hours'])}
+          empty={logged.some((r) => r.sleep != null) ? null : empty || 'No sleep logged yet.'}>
+          <StackedBars rows={rows} series={SLEEP} unit="hours" />
+        </ChartCard>
+      </div>
+    </Section>
+  );
+}
 const BITS: { k: 'w' | 'd' | 't' | 'm' | 's'; label: string; tip: string }[] = [
   { k: 'w', label: 'W', tip: 'Woke on time' }, { k: 'd', label: 'D', tip: 'Deep block done' }, { k: 't', label: 'T', tip: 'Top 3 done' },
   { k: 'm', label: 'M', tip: 'Moved: training, sport or a walk' }, { k: 's', label: 'S', tip: 'Screens off and lights out on time' },
@@ -507,6 +537,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
   const [editing, setEditing] = React.useState(false);
   const [area, setArea] = React.useState<string | null>(null);
   const me = useMe();
+  const evenings = useInsights().data?.life;
   const refresh = () => { reload(); refreshState(); };
   if (!life) return (<><PageHeader title="Life" /><div className="grid flex-1 place-items-center text-muted-foreground">{error ? `Cannot load: ${error}` : 'Loading…'}</div></>);
 
@@ -586,6 +617,8 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
               </div>
             )}
           </Section>
+
+          {evenings && !area && <Evenings rows={evenings} />}
 
           {(canSee(me, 'money') || canSee(me, 'career')) && !area && (
           <Section title="Weekly checks">

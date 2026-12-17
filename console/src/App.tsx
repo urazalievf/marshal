@@ -1,6 +1,6 @@
 import { Toaster } from 'sonner';
 import * as React from 'react';
-import { Bot, Compass, FolderGit2, Gauge, HeartPulse, LayoutList, ListChecks, LogOut, MessageSquare, MoonStar, Pause, Play, Search, Settings, Sun, Wallet } from 'lucide-react';
+import { Bot, Compass, FolderGit2, Gauge, HeartPulse, LayoutList, ListChecks, LogOut, MessageSquare, MoonStar, Network, Pause, Play, Search, Settings, Sun, Wallet } from 'lucide-react';
 import { needsCount, api, setZone, usePoll, type Display, type Me, type State, type Chief as ChiefData, chiefState } from '@/lib/api';
 import { MeProvider, canAct, canSee, isOwner } from '@/lib/me';
 import { usePath, navigate } from '@/lib/router';
@@ -20,6 +20,7 @@ import { PrioritiesPage } from '@/pages/Priorities';
 import { TodayPage } from '@/pages/Today';
 import { MoneyPage } from '@/pages/Money';
 import { JoinPage } from '@/pages/Join';
+import { MapPage } from '@/pages/Map';
 
 type NavItem = { path: string; label: string; short?: string; icon: typeof Bot; show: (me: Me | null) => boolean };
 const LIFE_AREAS = ['home', 'money', 'calendar', 'mail', 'career', 'health', 'coach'];
@@ -33,6 +34,7 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
   ] },
   { group: 'Work', items: [
     { path: '/work', label: 'Plan and PRs', short: 'Work', icon: ListChecks, show: work },
+    { path: '/map', label: 'Map', icon: Network, show: work },
     { path: '/agents', label: 'Agents', icon: Bot, show: work },
     { path: '/projects', label: 'Projects', icon: FolderGit2, show: work },
     { path: '/priorities', label: 'Priorities', icon: Compass, show: owner },
@@ -232,6 +234,7 @@ export function App() {
     if (path.startsWith('/money')) return <MoneyPage />;
     if (path.startsWith('/settings')) return <SettingsPage state={state} refresh={st.refresh} />;
     if (path.startsWith('/work')) return <WorkPage state={state} refresh={st.refresh} />;
+    if (path.startsWith('/map')) return <MapPage />;
     if (path.startsWith('/agents')) return <AgentsPage state={state} refresh={st.refresh} />;
     if (path.startsWith('/projects')) return <ProjectsPage state={state} refresh={st.refresh} />;
     if (path.startsWith('/budget')) return <BudgetPage state={state} />;

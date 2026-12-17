@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type Waiting = { key: string; project: string | null; text: string; url: string | null; batch?: boolean; urgent?: boolean;
+export type Waiting = { key: string; project: string | null; text: string; url: string | null; batch?: boolean; urgent?: boolean; redCi?: boolean;
   kind?: string; more?: string; options?: string[]; recommend?: number; area: string };
 
 // Every thing in Marshal has one area: its tag, its group, and who may see it.

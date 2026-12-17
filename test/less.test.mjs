@@ -406,3 +406,17 @@ test('a number in a list keeps meaning the same thing when the list changes, and
   assert.equal(byNumber('t', 2), 'web');
   assert.equal(byNumber('t', 1), undefined);
 });
+
+test('a chief still waiting for his OK after 30 minutes pings once more, under a new key, and starts over once answered', () => {
+  const chief = (state) => ({ up: true, state, sessionId: 's1', asks: 'q1' });
+  const at = (m) => new Date(Date.UTC(2026, 11, 17, 15, m));
+  const st = {};
+  assert.equal(T.chiefAlerts(chief('dialog'), st, at(0))[0].key, 'alert:chief-ok:q1');
+  assert.equal(T.chiefAlerts(chief('dialog'), st, at(29))[0].key, 'alert:chief-ok:q1');
+  const again = T.chiefAlerts(chief('dialog'), st, at(31))[0];
+  assert.equal(again.key, 'alert:chief-ok-again:q1');
+  assert.ok(again.urgent);
+  assert.match(again.text, /still waits for your OK, 30 minutes/);
+  assert.deepEqual(T.chiefAlerts(chief('ready'), st, at(32)), []);
+  assert.equal(T.chiefAlerts(chief('dialog'), st, at(33))[0].key, 'alert:chief-ok:q1');
+});

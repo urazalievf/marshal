@@ -35,7 +35,8 @@ test('publish posts the rows with the secret to the feed URL from the Keychain',
   const res = await publish(board, { keychain, post });
   assert.deepEqual(res, { ok: true });
   assert.equal(sent[0].url, 'https://script.google.com/macros/s/X/exec');
-  assert.equal(sent[0].body.kind, 'marshal');
+  // The kind the Coach feed web app expects (it was set up as Marshal's).
+  assert.equal(sent[0].body.kind, (await import('../lib/legacy.mjs')).OLD.feedKind || 'marshal');
   assert.equal(sent[0].body.secret, 'S'.repeat(48));
   assert.equal(sent[0].body.rows.length, 80);
 });

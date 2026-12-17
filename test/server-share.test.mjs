@@ -40,7 +40,7 @@ const req = (method, path, { body, headers = {}, peer, cookie, host } = {}) => n
   const data = body === undefined ? null : JSON.stringify(body);
   const r = http.request({ host: '127.0.0.1', port, method, path,
     headers: { host: host || (peer ? `192.168.1.74:${port}` : `127.0.0.1:${port}`), ...(peer ? { 'x-test-peer': peer } : {}),
-      ...(cookie ? { cookie: `other=1; hq_session=${cookie}` } : {}), ...(data ? { 'content-type': 'application/json' } : {}),
+      ...(cookie ? { cookie: `other=1; marshal_session=${cookie}` } : {}), ...(data ? { 'content-type': 'application/json' } : {}),
       ...(method !== 'GET' ? { 'x-marshal': '1' } : {}), ...headers } },
   (res) => {
     let text = '';
@@ -71,7 +71,7 @@ test('share: the link signs a phone in with a cookie scripts cannot read', async
   const r = await req('POST', '/api/join', { peer: 'home', body: { token: 'good', device: 'iPhone' } });
   assert.equal(r.status, 200);
   const c = r.headers['set-cookie'][0];
-  assert.match(c, /^hq_session=tok-partner;/);
+  assert.match(c, /^marshal_session=tok-partner;/);
   assert.match(c, /HttpOnly/);
   assert.match(c, /SameSite=Strict/);
   assert.match(c, /Path=\//);
@@ -79,7 +79,7 @@ test('share: the link signs a phone in with a cookie scripts cannot read', async
   const me = (await req('GET', '/api/me', { peer: 'home', cookie: 'tok-partner' })).json();
   assert.deepEqual(me, { signedIn: true, name: 'Partner', role: 'manager', areas: PARTNER.areas, here: false });
   const out = await req('POST', '/api/signout', { peer: 'home', cookie: 'tok-partner' });
-  assert.match(out.headers['set-cookie'][0], /hq_session=;.*Max-Age=0/);
+  assert.match(out.headers['set-cookie'][0], /marshal_session=;.*Max-Age=0/);
   assert.equal(calls.at(-1)[0], 'signOut');
   assert.equal(calls.at(-1)[1], 's1');
 });
@@ -104,7 +104,7 @@ test('share: a manager runs the household, never the chief, settings, sharing or
   assert.equal((await as('POST', '/api/plan/approve', { nums: [1] })).status, 200);
   assert.deepEqual(calls[0], ['approve', [1], PARTNER]);
   assert.equal((await as('POST', '/api/prs/merge', { url: 'https://github.com/o/r/pull/1' })).status, 200);
-  assert.deepEqual(calls[1], ['merge', 'https://github.com/o/r/pull/1', PARTNER]);
+  assert.deepEqual(calls[1], ['merge', 'https://github.com/o/r/pull/1', PARTNER, { anyway: false }]);
   assert.equal((await as('POST', '/api/life/item', { id: 'x', action: 'done' })).status, 200);
   assert.deepEqual(calls[2], ['item', { id: 'x', action: 'done' }, PARTNER]);
   assert.equal((await as('GET', '/api/money')).status, 200);
@@ -190,6 +190,15 @@ const merged = [];
 const fake = makeDeps({ prView: () => ({ state: 'OPEN', headRefOid: 'abc', title: 'T' }), mergePr: (url) => (merged.push(url), { ok: true, method: 'squash' }) });
 const pr = (repo, n) => ({ url: `https://github.com/someone/${repo}/pull/${n}`, repo: `someone/${repo}`, number: n, title: `PR ${n}` });
 const ready = (...list) => writeJson(paths().state, { openPrs: list, waiting: list.map((x) => ({ key: `merge:${x.url}`, url: x.url, text: x.title })) });
+
+test('only the owner merges a PR that is red on GitHub, and only with anyway', () => {
+  const site = { ...pr('website', 13), checks: 'stopped' };
+  ready(site);
+  assert.throws(() => fake.merge(site.url, PARTNER, { anyway: true }), /Only/);
+  assert.throws(() => fake.merge(site.url), /red on GitHub/);
+  assert.deepEqual(fake.merge(site.url, undefined, { anyway: true }), { ok: true, method: 'squash' });
+  assert.deepEqual(merged.splice(0), [site.url]);
+});
 
 test('fix: a viewer, or anyone without Projects, cannot merge', () => {
   const site = pr('website', 7);

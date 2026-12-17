@@ -144,10 +144,12 @@ test('chief, merge and pipeline actions reach their handlers', async () => {
   await post('/api/chief/restart', {});
   await post('/api/chief/open', {});
   await post('/api/prs/merge', { url: 'https://github.com/someone/shop/pull/3' });
+  await post('/api/prs/merge', { url: 'https://github.com/someone/shop/pull/4', anyway: true });
   await post('/api/pipelines/ack', { url: 'https://github.com/someone/shop/pull/3' });
   await post('/api/projects/website', { autoMerge: true });
   assert.deepEqual(calls, [['chiefSend', 'sp: fix it'], ['permission', 'abc12', 'deny'], ['chiefStart'], ['chiefRestart'], ['chiefOpen'],
-    ['merge', 'https://github.com/someone/shop/pull/3', OWNER], ['pipeAck', 'https://github.com/someone/shop/pull/3', OWNER],
+    ['merge', 'https://github.com/someone/shop/pull/3', OWNER, { anyway: false }],
+    ['merge', 'https://github.com/someone/shop/pull/4', OWNER, { anyway: true }], ['pipeAck', 'https://github.com/someone/shop/pull/3', OWNER],
     ['flag', 'website', 'autoMerge', true]]);
 });
 
@@ -206,4 +208,11 @@ test('PRs on Today are looked up on GitHub at most once a minute, in the backgro
   bad(u, 1);
   await new Promise((r) => setImmediate(r));
   assert.equal(bad(u, 2).size, 0);
+});
+
+test('the 30-minute reminder leaves Today like the first alert once the chief moved on', () => {
+  const w = [{ key: 'alert:chief-ok-again:abc', urgent: true }, { key: 'life:x' }];
+  const keys = (chief) => liveWaiting(w, { chief, prs: new Map() }).map((x) => x.key);
+  assert.deepEqual(keys({ up: true, state: 'ready' }), ['life:x']);
+  assert.deepEqual(keys({ up: true, state: 'dialog' }), ['alert:chief-ok-again:abc', 'life:x']);
 });

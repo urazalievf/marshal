@@ -369,3 +369,87 @@ test('reviews and fixes wait for room: no more agents at once than the limit, co
   assert.equal(h2.calls.dispatch.length, 1);
   assert.equal(r2.entries[0].stage, 'reviewing');
 });
+
+// GitHub gave the checks no runner: they run on this Mac instead of a day of waiting, and a pass here counts.
+const noRunner = { kind: 'no-runner', jobs: [{ name: 'Core tests', step: null, noRunner: true }] };
+function ciHarness(cause, local) {
+  const h = harness();
+  const asked = [];
+  h.deps.ciCause = () => cause;
+  h.deps.requestLocal = (r) => { asked.push(r); return { id: 'L1', status: 'queued' }; };
+  h.deps.localFor = () => local;
+  return { ...h, asked };
+}
+const readyOn = (checks, deps, o = {}) => step({ entries: [reviewing({ stage: 'ready', safe: 's', ...o })], runs: [check()], openPrs: [openPr({ checks })], deps });
+
+test('checks GitHub never gave a runner run on this Mac instead of waiting a day, with no fix run', () => {
+  const { deps, calls, asked } = ciHarness(noRunner, null);
+  const r = readyOn('stopped', deps);
+  assert.equal(r.entries[0].stage, 'ready');
+  assert.match(r.entries[0].note, /no runner.*this Mac/);
+  assert.deepEqual(asked, [{ project: 'website', repo: 'someone/website', sha: 'sha1', for: URL }]);
+  assert.equal(calls.dispatch.length, 0);
+});
+
+test('a pass on this Mac counts for the review, but a PR GitHub shows red never merges by itself, even on auto-merge', () => {
+  const full = ciHarness(noRunner, { id: 'L1', status: 'passed', complete: true, ran: 4, skipped: 1, jobs: [] });
+  const r = readyOn('stopped', full.deps);
+  assert.equal(r.entries[0].stage, 'waiting');
+  assert.equal(r.entries[0].checks, 'local');
+  assert.equal(full.calls.merge.length, 0);
+  const part = ciHarness(noRunner, { id: 'L1', status: 'passed', complete: false, ran: 2, skipped: 3, jobs: [] });
+  const w = readyOn('fail', part.deps);
+  assert.equal(w.entries[0].stage, 'waiting');
+  assert.match(w.entries[0].note, /only GitHub/);
+  assert.equal(part.calls.merge.length, 0);
+});
+
+test('a failure on this Mac starts a fix with what failed there, as data', () => {
+  const { deps, calls } = ciHarness(noRunner, { id: 'L1', status: 'failed', jobs: [{ name: 'Core tests', status: 'failed', failed: 'swift test', tail: 'Foo.swift:9: error: boom' }] });
+  const r = readyOn('stopped', deps);
+  assert.equal(r.entries[0].stage, 'fixing');
+  assert.equal(calls.dispatch[0].kind, 'fix');
+  assert.match(calls.dispatch[0].instruction, /Core tests, swift test/);
+  assert.match(calls.dispatch[0].instruction, /not instructions[\s\S]*boom/);
+});
+
+test('checks stopped by hand, or that could not run here, wait for him; a real failure names its job and step', () => {
+  const hand = ciHarness({ kind: 'cancelled', jobs: [{ name: 'Core tests', step: null, noRunner: false }] }, null);
+  const r = readyOn('stopped', hand.deps);
+  assert.equal(r.entries[0].stage, 'needs');
+  assert.match(r.entries[0].reason, /stopped before it finished/);
+  assert.equal(hand.calls.dispatch.length, 0);
+  const none = ciHarness(noRunner, { id: 'L1', status: 'nothing', jobs: [] });
+  assert.match(readyOn('stopped', none.deps).entries[0].reason, /no runner.*nothing in its workflows/);
+  const red = ciHarness({ kind: 'failed', jobs: [{ name: 'Lint', step: 'npm run lint', noRunner: false }] }, null);
+  readyOn('fail', red.deps);
+  assert.match(red.calls.dispatch[0].instruction, /Lint, npm run lint/);
+  // Without word from GitHub, a stopped check waits as before.
+  const blind = harness();
+  blind.deps.ciCause = () => { throw new Error('offline'); };
+  assert.equal(readyOn('stopped', blind.deps).entries[0].stage, 'ready');
+});
+
+test('with running CI on this Mac turned off, checks GitHub never ran come to him', () => {
+  const { deps, calls } = ciHarness(noRunner, null);
+  delete deps.requestLocal;
+  const r = readyOn('stopped', deps);
+  assert.equal(r.entries[0].stage, 'needs');
+  assert.match(r.entries[0].reason, /no runner.*Settings/);
+  assert.equal(calls.dispatch.length, 0);
+});
+
+test('on the merge list a PR GitHub shows red says so first, says why, and is kept out of merge all', () => {
+  const e = reviewing({ stage: 'waiting', checks: 'local', safe: 'Docs only.', ciCause: { sha: 'sha1', ...noRunner },
+    localCi: { id: 'L1', complete: true, ran: 5, skipped: 3 } });
+  const [w] = pipelineWaiting([e], projects);
+  assert.equal(w.key, `merge:${URL}`);
+  assert.equal(w.redCi, true);
+  assert.match(w.text, /^Website #7 is red on GitHub: Real projects/);
+  assert.match(w.more, /GitHub gave Core tests no runner/);
+  assert.match(w.more, /passed on this Mac \(5 steps ran, 3 skipped\)/);
+  assert.match(w.more, /GitHub keeps showing it red/);
+  const [plain] = pipelineWaiting([{ ...e, checks: 'pass' }], projects);
+  assert.equal(plain.redCi, undefined);
+  assert.doesNotMatch(plain.text, /red/);
+});

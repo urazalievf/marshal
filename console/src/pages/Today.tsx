@@ -37,6 +37,8 @@ export function TodayPage({ state, refresh }: { state: State; refresh: () => voi
   const [later, setLater] = React.useState(false);
   const show = (a: string) => !area || area === a;
   const merges = state.waiting.filter((w) => w.key.startsWith('merge:'));
+  // Merge all never takes a PR that is red on GitHub; that one has its own Merge anyway.
+  const green = merges.filter((w) => !w.redCi);
   const rest = state.waiting.filter((w) => !/^(plan|merge):/.test(w.key));
   const now = rest.filter((w) => !w.batch || w.kind === 'question').sort((a, b) => RANK(a) - RANK(b));
   const after = rest.filter((w) => w.batch && w.kind !== 'question');
@@ -118,7 +120,7 @@ export function TodayPage({ state, refresh }: { state: State; refresh: () => voi
           {merges.length > 0 && show('work') && (
             <section>
               <Heading area="work" title="Reviewed, ready to merge" count={merges.length}
-                action={isOwner(me) && merges.length > 1 ? <MergeAll n={merges.length} refresh={refresh} /> : undefined} />
+                action={isOwner(me) && green.length > 1 ? <MergeAll n={green.length} refresh={refresh} /> : undefined} />
               <Table className="divide-y">{merges.map((w) => <MergeItem key={w.key} w={w} refresh={refresh} locked={locked(w)} />)}</Table>
             </section>
           )}

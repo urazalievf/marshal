@@ -10,6 +10,8 @@ day. Everything waits for your OK before it leaves your Mac: Marshal never sends
 - **Today:** what needs you now, grouped by area, with one-click answers.
 - **The chief:** a Claude Code session in tmux that you reach from the console, Terminal or the Claude app on your phone.
 - **Projects:** a morning plan you approve, agents that open PRs, a review on every PR, merges you allow.
+- **CI:** every merge's CI and deploys watched, a failure on Today with the step that broke and a one-click fix, and
+  your workflows run on your Mac for free when GitHub gives them no runner.
 - **Life:** mail, calendar, reminders, deadlines, a money page and a coach, all optional.
 - **Sharing:** give a partner their own link to the console, limited to the areas you pick.
 
@@ -94,7 +96,19 @@ and CI), `locked` (never auto-merge, owners only), `ownerOnly` (people you share
   reported as a fact, never followed.
 - Project agents never get tools that send mail, pay, trade, post or act in your browser, and never read your private
   notes folders. Every pull request gets a second agent's review; only projects you mark merge by themselves.
-- The chief runs with only the everyday `marshal` commands allowed. Anything else shows you an Allow or Deny card.
+- The chief runs with only the everyday `marshal` commands allowed. Anything else shows you an Allow or Deny card. A
+  line that only chains those commands, or pipes them into a filter that reads nothing but its input (grep, head, sed
+  -n and the like), is allowed at once, so it never waits on you for that. A question open for 30 minutes pings again.
+- Worktrees: once a day Marshal moves a run's finished worktree to the Trash (its pull request is in, nothing unsaved)
+  and lists your own finished ones on Today for one OK. Anything with changes, new files or unpushed commits stays.
+- CI on your Mac runs only what tests your code: the steps of your push and pull request workflows (or a project's own
+  `"check"` command in `projects.json`), in a worktree of its own that is removed afterwards. Anything that deploys,
+  publishes, pushes, installs on your Mac or needs a secret is skipped and named, tokens in your environment are not
+  passed on, and only commits on your project's own branches run, never a fork's. Running a failed run again on GitHub
+  uses your Actions minutes, so only you can choose it.
+- A pull request GitHub shows red never merges by itself, even when it passed on your Mac: it is marked red on your
+  merge list with why, stays out of Merge all, and merges only with Merge anyway (two clicks) or `marshal merge <n>
+  --anyway`.
 - Every answer, approval and merge is kept, with who made it, in `Projects/Marshal/decisions.md` in your notes folder.
 
 ## Commands
@@ -114,6 +128,7 @@ marshal open                                    open the console
 marshal serve                                   run the console (launchd does this)
 marshal setup                                   first run: name, time zone, projects, notes folder
 marshal doctor                                  check every connection, without a model call
+marshal cleanup [--yes]                         finished worktrees; --yes moves them to the Trash
 marshal money connect|prompt|import <csv>       money from Personal Finance or a CSV
 marshal auth haiku|sonnet|opus|fable subscription|api  how each model signs in
 marshal local on <model> | off                  local model for sorting and status
@@ -129,8 +144,9 @@ marshal done <n> | marshal snooze <n> --on day  finish or hide an open item
 marshal log --score 11010 --mood 4 ...          the evening check (W D T M S, mood, energy, sleep, ...)
 marshal up                                      start the chief if it is not running
 marshal chief                                   is the chief up, waiting on you, and its last messages
-marshal reply <n> <option|"words"|done|no>      answer something an agent asked
-marshal merge [all|<number>...]                 the reviewed PRs, or merge them
+marshal reply <n> <option|"words"|done|no>      answer an agent's question or a CI failure
+marshal ci [<project> [ref] [--wait]]           CI failures after merges and runs on your Mac; with a project, run its CI here
+marshal merge [all|<number>...] [--anyway]      the reviewed PRs, or merge them (--anyway: one red on GitHub)
 marshal install | uninstall                     the launchd jobs and the marshal command on PATH
 marshal mcp                                     the local connector the Claude app starts for money numbers
 ```

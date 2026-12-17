@@ -99,9 +99,10 @@ test('fix I5: task notifications, compaction summaries and odd blocks are not sh
 
 test('starting the chief names the exact tmux session', async () => {
   const { sessionUp } = await import('../lib/service.mjs');
+  const { OLD } = await import('../lib/legacy.mjs');
   const calls = [];
   const run = (cmd, args) => { calls.push([cmd, ...args]); return { status: cmd === 'tmux' && args[0] === 'has-session' ? 1 : 0, stdout: '', stderr: '' }; };
   assert.equal(sessionUp({ run }), 'started');
   const targets = calls.filter((c) => c[0] === 'tmux' && c.includes('-t')).map((c) => c[c.indexOf('-t') + 1]);
-  assert.ok(targets.length && targets.every((t) => t.startsWith('=marshal')));
+  assert.ok(targets.length && targets.every((t) => t.startsWith('=marshal') || t === `=${OLD.tmux}`));
 });

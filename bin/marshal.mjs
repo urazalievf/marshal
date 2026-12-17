@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync, statSync, truncateSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
-import { join } from 'node:path';
+import { join, basename } from 'node:path';
 import { paths, repoRoot, expandHome } from '../lib/paths.mjs';
 import { scanProjects, applySetup } from '../lib/setup.mjs';
 import * as Life from '../lib/life.mjs';
@@ -18,6 +18,10 @@ import { serve } from '../lib/server.mjs';
 import { selfUpdate } from '../lib/update.mjs';
 import { weekRunCounts, tick, zoneTime, takeLock, releaseLock } from '../lib/tick.mjs';
 import { install, uninstall, sessionUp, keepChief } from '../lib/service.mjs';
+import { linkOldInstall } from '../lib/legacy.mjs';
+import { owner } from '../lib/settings.mjs';
+import { actOnCi, loadCi } from '../lib/cicd.mjs';
+import { finishLocal, localById, localLine, localRuns, requestLocal, runLocal, startNext } from '../lib/localci.mjs';
 import { permit } from '../lib/permit.mjs';
 import { settle } from '../lib/asks.mjs';
 import { numbered, byNumber } from '../lib/numbers.mjs';
@@ -28,6 +32,7 @@ import { checkConnections, connectClaudeApp, failing } from '../lib/connections.
 import { moneyPrompt, importCsv } from '../lib/money.mjs';
 import { existsSync, lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
+import { scanLeftovers, removeWorktree, size as kbSize } from '../lib/cleanup.mjs';
 
 const [cmd = 'status', ...rest] = process.argv.slice(2);
 const flags = new Set(rest.filter((a) => a.startsWith('--')));
@@ -84,16 +89,61 @@ const needs = () => {
 };
 const commands = {
   // His answer to something an agent asked: marshal reply 2 1 (its first option), marshal reply 2 "his words", marshal reply 2 done|no
-  reply() {
+  async reply() {
     if (!/^\d+$/.test(args[0] || '')) die('Usage: marshal reply <number from marshal status> <option number|"his words"|done|no>');
     const w = needs().now.find((x) => x.key === byNumber('needs', args[0])) || die(`Number ${args[0]} is not waiting. See the list with: marshal status`);
-    if (!/^run:[^:]+:\d+$/.test(w.key)) die('That one is not a question from an agent.');
     const said = args.slice(1).join(' ').trim() || die('What is the answer?');
+    if (w.key.startsWith('ci:')) {
+      const choice = said === 'no' ? 'dismissed' : /^\d$/.test(said) && w.options ? w.options[Number(said) - 1] || die(`There is no option ${said}`) : said;
+      const r = await actOnCi(w.key, choice, { who: owner() });
+      return console.log(`${w.text}\n${r.message}.`);
+    }
+    if (!/^run:[^:]+:\d+$/.test(w.key)) die('That one is not a question from an agent.');
     const how = said === 'no' ? 'dismissed' : said === 'done' ? 'done' : 'answered';
     const answer = /^\d$/.test(said) && w.options ? w.options[Number(said) - 1] || die(`There is no option ${said}`) : said;
     settle(w.key, { how, ...(how === 'answered' ? { answer } : {}) });
     updateJson(p.state, {}, (st) => ({ ...st, waiting: (st.waiting || []).filter((x) => x.key !== w.key) }));
     console.log(`${w.text}\n${how === 'dismissed' ? 'Dropped.' : `Noted: ${how === 'done' ? 'done' : answer}. An agent carries on within a few minutes.`}`);
+  },
+
+  // CI: failures after merges, and runs on this Mac. `marshal ci <project> [ref]` runs one here (in the background unless
+  // --wait); `marshal ci run <id>` is how a waiting one is run.
+  async ci() {
+    if (args[0] === 'run') {
+      const r = localById(args[1]) || die(`No local run ${args[1]}`);
+      const project = findProject(loadProjects(), r.project) || die(`No project ${r.project}`);
+      const out = await runLocal({ project, sha: r.sha, id: r.id });
+      finishLocal(r.id, out);
+      return console.log(`${new Date().toISOString()} ci ${r.id} ${project.name}@${String(out.sha).slice(0, 7)}: ${localLine({ ...r, ...out })}`);
+    }
+    if (args[0]) {
+      const project = findProject(loadProjects(), args[0]) || die(`No project ${args[0]}. See: marshal status --all`);
+      if (project.kind !== 'code' || !project.repo) die(`${project.name} has no code to check`);
+      const dir = expandHome(project.path);
+      spawnSync('git', ['-C', dir, 'fetch', '-q', 'origin']);
+      const ref = args[1] && !args[1].startsWith('--') ? args[1] : 'origin/HEAD';
+      const sha = spawnSync('git', ['-C', dir, 'rev-parse', '--verify', '-q', `${ref}^{commit}`], { encoding: 'utf8' }).stdout.trim() || die(`No commit ${ref} in ${dir}`);
+      if (flags.has('--wait')) {
+        const out = await runLocal({ project, sha });
+        for (const j of out.jobs || []) {
+          console.log(`${j.status === 'passed' ? 'ok ' : j.status === 'failed' ? 'FAIL' : '-  '} ${j.name}${j.failed ? `: ${j.failed}` : j.skip ? ` (skipped: ${j.skip})` : ''}`);
+          for (const s of (j.steps || []).filter((x) => x.skip)) console.log(`     skipped ${s.name}: ${s.skip}`);
+        }
+        if (out.status === 'failed') console.log(`\n${(out.jobs.find((j) => j.status === 'failed') || {}).tail || ''}`);
+        console.log(`\n${project.name}@${sha.slice(0, 7)}: ${localLine(out)}`);
+        if (out.status !== 'passed') process.exitCode = 1;
+        return;
+      }
+      const r = requestLocal({ project: project.id, repo: project.repo, sha, for: 'asked' });
+      startNext();
+      return console.log(`${project.name}@${sha.slice(0, 7)}: ${localLine(localById(r.id) || r)}. See: marshal ci`);
+    }
+    const open = loadCi().failures.filter((f) => ['open', 'fixing', 'rerun'].includes(f.state));
+    console.log(open.length ? 'CI after merges (answer on Today, or marshal reply <n> from marshal status)' : 'CI after merges: nothing failed');
+    for (const f of open) console.log(`  ${f.repo} ${f.workflow} ${f.cause === 'no-runner' ? 'got no runner' : 'failed'}${f.pr?.number ? ` after #${f.pr.number}` : ''}: ${f.url}${f.local ? `\n    ${localLine(localById(f.local))}` : ''}`);
+    const recent = localRuns().slice(-8).reverse();
+    if (recent.length) console.log('\nOn this Mac');
+    for (const r of recent) console.log(`  ${r.project}@${String(r.sha).slice(0, 7)}: ${localLine(r)}`);
   },
 
   // The life side. Items from mail are printed as facts only (kind, sender's domain, amount, date), never in a stranger's words.
@@ -288,6 +338,8 @@ const commands = {
     try {
       if (statSync(join(p.logs, 'tick.log')).size > 1_000_000) truncateSync(join(p.logs, 'tick.log'), 0);
     } catch { /* no log yet */ }
+    // A Mac set up before the rename gets the marshal command next to the old one before the chief restarts with it.
+    if (!flags.has('--dry-run')) try { const made = linkOldInstall(); if (made) console.log(`${new Date().toISOString()} linked ${made}`); } catch { /* next time */ }
     if (!flags.has('--dry-run') && readJson(p.config, {}).session !== false) {
       const did = keepChief();
       if (did !== 'running') console.log(`${new Date().toISOString()} chief ${did}`);
@@ -320,9 +372,10 @@ const commands = {
       const ready = readyToMerge();
       return console.log(ready.length ? ready.map((w) => `${w.text}\n  ${w.url}`).join('\n') : 'Nothing is ready to merge.');
     }
-    const r = mergeReviewed(args[0] === 'all' ? 'all' : args);
+    const r = mergeReviewed(args[0] === 'all' ? 'all' : args, { anyway: flags.has('--anyway') && args[0] !== 'all' });
     for (const m of r.merged) console.log(`Merged ${m.text}\n  ${m.url}`);
     for (const m of r.failed) console.log(`Not merged ${m.text}: ${m.error}\n  ${m.url}`);
+    for (const m of r.left) console.log(`Left out ${m.text}: merge it on its own, with --anyway, only if he says so\n  ${m.url}`);
   },
   chief() {
     const s = chiefStatus();
@@ -358,6 +411,23 @@ const commands = {
     console.log('Next: marshal install (the background check and the console), then marshal doctor to see what is connected.');
   },
   // Everything Marshal talks to, checked without a model call, with the one step that fixes what is broken.
+  // Finished worktrees (lib/cleanup.mjs): what is done and what stays, and with --yes, the finished ones to the Trash.
+  cleanup() {
+    const found = scanLeftovers({ projects: loadProjects(), runs: readJson(p.runs, []) });
+    const done = found.filter((x) => x.verdict !== 'keep');
+    const kept = found.filter((x) => x.verdict === 'keep');
+    const total = (xs) => kbSize(xs.reduce((n, x) => n + (x.kb || 0), 0));
+    if (done.length) console.log(`Finished (${done.length}, ${total(done)}):`);
+    for (const x of done) console.log(`  ${x.project}: ${basename(x.path)}, ${kbSize(x.kb)} (${x.why})`);
+    if (kept.length) console.log(`${done.length ? '\n' : ''}Kept (${kept.length}):`);
+    for (const x of kept) console.log(`  ${x.project}: ${basename(x.path)} (${x.why})`);
+    if (!done.length) return console.log(found.length ? '\nNothing finished to clean up.' : 'No worktrees.');
+    if (!flags.has('--yes')) return console.log('\nmarshal cleanup --yes moves the finished ones to the Trash and deletes their branches.');
+    const moved = done.filter((x) => removeWorktree(x));
+    writeJson(p.leftovers, found.filter((x) => !moved.includes(x)));
+    updateJson(p.state, {}, (st) => ({ ...st, waiting: (st.waiting || []).filter((w) => !String(w.key).startsWith('tidy:')) }));
+    console.log(`\nMoved ${moved.length} to the Trash, ${total(moved)}.${moved.length < done.length ? ` ${done.length - moved.length} changed since the check and stay.` : ''}`);
+  },
   async doctor() {
     const list = await checkConnections();
     const mark = (c) => (c.ok === true ? '✓' : c.ok === false ? '✗' : '-');

@@ -68,8 +68,10 @@ test('authArgs is empty for the subscription login', () => {
 
 test('authArgs hands an API key from the Keychain through apiKeyHelper', () => {
   const api = { ...config, auth: { ...config.auth, byTier: { ...config.auth.byTier, fable: 'api' } } };
-  assert.deepEqual(authArgs('fable', api), ['--settings',
-    JSON.stringify({ apiKeyHelper: 'security find-generic-password -s marshal-anthropic-api -w' })]);
+  const args = authArgs('fable', api);
+  assert.equal(args[0], '--settings');
+  // A key saved under the old name (marshal-anthropic-api) is read when there is no new one.
+  assert.match(JSON.parse(args[1]).apiKeyHelper, /^security find-generic-password -s marshal-anthropic-api -w(?: 2>\/dev\/null \|\| security find-generic-password -s [\w-]+ -w)?$/);
 });
 
 test('loadModels applies per-machine auth and local overrides from MARSHAL_HOME/config.json', () => {

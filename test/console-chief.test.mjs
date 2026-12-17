@@ -9,7 +9,7 @@ process.env.MARSHAL_VAULT = mkdtempSync(join(tmpdir(), 'marshal-vault-'));
 const C = await import('../lib/chief.mjs');
 const Svc = await import('../lib/service.mjs');
 const { permit } = await import('../lib/permit.mjs');
-const { mergeReviewed } = await import('../lib/merge.mjs');
+const { mergeReviewed, mergeOne } = await import('../lib/merge.mjs');
 const { writeJson, readJson } = await import('../lib/store.mjs');
 const { paths } = await import('../lib/paths.mjs');
 
@@ -158,6 +158,32 @@ test('merge all: only reviewed PRs, at the reviewed commit, and one failure does
   assert.deepEqual([r.merged.length, r.failed.length], [1, 1]);
   assert.deepEqual(readJson(paths().state, {}).waiting.map((w) => w.url), [pr(1), pr(3)]);
   assert.throws(() => mergeReviewed([9], {}), /no reviewed/i);
+});
+
+test('a PR red on GitHub stays out of merge all and merges only on its own, with anyway', () => {
+  const pr = (n) => `https://github.com/me/app/pull/${n}`;
+  writeJson(paths().state, { openPrs: [1, 2].map((n) => ({ url: pr(n), repo: 'me/app', number: n, checks: n === 1 ? 'stopped' : 'pass' })),
+    waiting: [1, 2].map((n) => ({ key: `merge:${pr(n)}`, text: `App #${n}`, url: pr(n), ...(n === 1 ? { redCi: true } : {}) })) });
+  writeJson(paths().pipelines, [1, 2].map((n) => ({ pr: pr(n), stage: 'waiting', reviewedSha: `sha${n}`, checks: n === 1 ? 'local' : 'pass' })));
+  const did = [];
+  const deps = { view: () => ({ state: 'OPEN', headRefOid: 'x' }), merge: (u) => (did.push(u), { ok: true, method: 'merge' }) };
+  const all = mergeReviewed('all', deps);
+  assert.deepEqual(did, [pr(2)]);
+  assert.deepEqual(all.left.map((x) => x.url), [pr(1)]);
+  const one = mergeReviewed([1], deps);
+  assert.match(one.failed[0].error, /red on GitHub/);
+  assert.deepEqual(did, [pr(2)]);
+  assert.equal(mergeReviewed([1], { ...deps, anyway: true }).merged.length, 1);
+  assert.deepEqual(did, [pr(2), pr(1)]);
+});
+
+test('a PR whose GitHub checks failed or were stopped is refused without anyway, even one Marshal did not review', () => {
+  const url = 'https://github.com/me/app/pull/6';
+  const deps = { view: () => ({ state: 'OPEN', headRefOid: 'a' }), merge: () => ({ ok: true, method: 'merge' }) };
+  writeJson(paths().state, { openPrs: [{ url, repo: 'me/app', number: 6, checks: 'fail' }], waiting: [] });
+  writeJson(paths().pipelines, []);
+  assert.throws(() => mergeOne(url, deps), /red on GitHub/);
+  assert.equal(mergeOne(url, { ...deps, anyway: true }).ok, true);
 });
 
 test('a merge that meets a conflict goes back to the agents instead of to him', () => {

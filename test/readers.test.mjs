@@ -25,8 +25,11 @@ test('checkState folds the rollup into pass, fail, pending or none', () => {
   assert.equal(checkState([]), 'none');
   assert.equal(checkState([{ status: 'COMPLETED', conclusion: 'SUCCESS' }, { state: 'SUCCESS' }]), 'pass');
   assert.equal(checkState([{ status: 'IN_PROGRESS', conclusion: '' }, { status: 'COMPLETED', conclusion: 'SUCCESS' }]), 'pending');
-  // A cancelled run was superseded or stopped by hand: nothing failed, so nobody is sent to fix it.
-  assert.equal(checkState([{ status: 'COMPLETED', conclusion: 'CANCELLED' }, { status: 'COMPLETED', conclusion: 'SUCCESS' }]), 'pending');
+  // A cancelled check that also ran to the end under the same name was superseded: it passed.
+  assert.equal(checkState([{ name: 'test', status: 'COMPLETED', conclusion: 'CANCELLED' }, { name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }]), 'pass');
+  // One that never finished is stopped: nothing failed, so nobody is sent to fix it, and Marshal finds out why.
+  assert.equal(checkState([{ name: 'core', status: 'COMPLETED', conclusion: 'CANCELLED' }, { name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' }]), 'stopped');
+  assert.equal(checkState([{ name: 'core', status: 'COMPLETED', conclusion: 'CANCELLED' }, { name: 'build', status: 'IN_PROGRESS' }]), 'pending');
   assert.equal(checkState([{ status: 'COMPLETED', conclusion: 'CANCELLED' }, { status: 'COMPLETED', conclusion: 'FAILURE' }]), 'fail');
   assert.equal(checkState([{ status: 'COMPLETED', conclusion: 'FAILURE' }, { status: 'IN_PROGRESS' }]), 'fail');
   assert.equal(checkState([{ status: 'COMPLETED', conclusion: 'SKIPPED' }]), 'pass');
@@ -36,7 +39,7 @@ test('mapPr keeps the full URL and repo', () => {
   const pr = mapPr('someone/shop', { number: 7, title: 'T', url: 'https://github.com/someone/shop/pull/7',
     isDraft: false, headRefName: 'b', statusCheckRollup: [] });
   assert.deepEqual(pr, { repo: 'someone/shop', number: 7, title: 'T',
-    url: 'https://github.com/someone/shop/pull/7', draft: false, branch: 'b', checks: 'none', head: null, mergedAt: null, createdAt: null });
+    url: 'https://github.com/someone/shop/pull/7', draft: false, branch: 'b', checks: 'none', head: null, mergedAt: null, sha: null, createdAt: null });
 });
 
 test('family maps model ids to fable, opus, sonnet or haiku', () => {
@@ -79,4 +82,9 @@ test('github: open PRs carry their head commit; the merge method prefers a merge
   assert.equal(mergeMethod({ mergeCommitAllowed: false, squashMergeAllowed: true }), 'squash');
   assert.equal(mergeMethod({ rebaseMergeAllowed: true }), 'rebase');
   assert.equal(mergeMethod({}), null);
+});
+
+test('a merged PR carries its merge commit, so its CI can be watched', () => {
+  assert.equal(mapPr('o/r', { number: 1, mergeCommit: { oid: 'abc123' }, mergedAt: '2026-12-16T05:10:00Z' }).sha, 'abc123');
+  assert.equal(mapPr('o/r', { number: 2 }).sha, null);
 });

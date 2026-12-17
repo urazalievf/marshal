@@ -1,0 +1,48 @@
+{
+  "kinds": {
+    "triage": "cheap",
+    "status": "cheap",
+    "build": "opus",
+    "ask": "opus",
+    "review": "fable",
+    "design": "fable",
+    "plan": "fable",
+    "check": "fable",
+    "fix": "opus"
+  },
+  "models": {
+    "haiku": "haiku",
+    "sonnet": "sonnet",
+    "opus": "opus",
+    "fable": "fable"
+  },
+  "weeklyRunCaps": {
+    "fable": 10,
+    "opus": 25
+  },
+  "atFableCap": {
+    "review": "sonnet",
+    "check": "sonnet"
+  },
+  "dailyAutoCaps": {
+    "perProject": 3,
+    "total": 8
+  },
+  "maxParallelRuns": 4,
+  "ciProjectedLimit": 1500,
+  "local": {
+    "enabled": false,
+    "provider": "ollama",
+    "url": "http://localhost:11434",
+    "model": ""
+  },
+  "auth": {
+    "byTier": {
+      "haiku": "subscription",
+      "sonnet": "subscription",
+      "opus": "subscription",
+      "fable": "subscription"
+    },
+    "apiKeychainService": "marshal-anthropic-api"
+  }
+}

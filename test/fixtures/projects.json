@@ -1,0 +1,189 @@
+[
+  {
+    "id": "shop",
+    "name": "Shop",
+    "aliases": [
+      "sp",
+      "shop"
+    ],
+    "kind": "code",
+    "path": "~/Projects/shop",
+    "repo": "someone/shop",
+    "hub": "Projects/Shop/shop.md",
+    "active": true,
+    "autopilot": true,
+    "locked": true
+  },
+  {
+    "id": "inkwell",
+    "name": "Inkwell",
+    "aliases": [
+      "inkwell"
+    ],
+    "kind": "code",
+    "path": "~/Projects/inkwell",
+    "repo": "someone/inkwell",
+    "hub": "Projects/Inkwell/inkwell.md",
+    "active": true,
+    "autopilot": true
+  },
+  {
+    "id": "weekly",
+    "name": "168",
+    "aliases": [],
+    "kind": "code",
+    "path": "~/Projects/weekly",
+    "repo": "someone/weekly",
+    "hub": null,
+    "active": true,
+    "autopilot": true,
+    "autoMerge": true
+  },
+  {
+    "id": "playlog",
+    "name": "Playlog",
+    "aliases": [],
+    "kind": "code",
+    "path": "~/Projects/playlog",
+    "repo": "someone/playlog",
+    "hub": "Projects/Playlog/playlog.md",
+    "active": true,
+    "autopilot": true
+  },
+  {
+    "id": "website",
+    "name": "Website",
+    "aliases": [
+      "site",
+      "web"
+    ],
+    "kind": "code",
+    "path": "~/Projects/website",
+    "repo": "someone/website",
+    "hub": "Resources/Personal/website.md",
+    "active": true,
+    "autopilot": false,
+    "autoMerge": true
+  },
+  {
+    "id": "studio",
+    "name": "Studio",
+    "aliases": [],
+    "kind": "code",
+    "path": "~/Projects/studio",
+    "repo": "someone/studio",
+    "hub": "Projects/Studio/studio.md",
+    "active": true,
+    "autopilot": false,
+    "locked": true
+  },
+  {
+    "id": "ledger",
+    "name": "Ledger Bot",
+    "aliases": [
+      "lb",
+      "ledger-bot"
+    ],
+    "kind": "code",
+    "path": "~/Projects/ledger-bot",
+    "repo": "someone/ledger-bot",
+    "hub": "Projects/Ledger Bot/ledger.md",
+    "active": true,
+    "autopilot": false,
+    "locked": true,
+    "rules": [
+      "Code and docs only. Never deploy; Sam deploys. Never touch live data."
+    ]
+  },
+  {
+    "id": "coach",
+    "name": "Coach",
+    "aliases": [
+      "trainer"
+    ],
+    "kind": "code",
+    "path": "~/Projects/coach",
+    "repo": "someone/coach",
+    "hub": "Areas/Health/coach.md",
+    "active": true,
+    "autopilot": false,
+    "ownerOnly": true
+  },
+  {
+    "id": "channel-poster",
+    "name": "Channel Poster",
+    "aliases": [
+      "poster"
+    ],
+    "kind": "code",
+    "path": "~/Projects/channel-poster",
+    "repo": "someone/channel-poster",
+    "hub": null,
+    "active": true,
+    "autopilot": false,
+    "rules": [
+      "Never post to the channel; posting needs Sam's explicit approval."
+    ]
+  },
+  {
+    "id": "marshal",
+    "name": "Marshal",
+    "aliases": [],
+    "kind": "code",
+    "path": "~/Projects/marshal",
+    "repo": "someone/marshal",
+    "hub": "Projects/Marshal/marshal.md",
+    "active": true,
+    "autopilot": false,
+    "ownerOnly": true
+  },
+  {
+    "id": "book",
+    "name": "The Book",
+    "aliases": [
+      "book"
+    ],
+    "kind": "vault",
+    "path": "vault",
+    "repo": null,
+    "hub": "Projects/The Book/book.md",
+    "active": true,
+    "autopilot": false
+  },
+  {
+    "id": "atlas",
+    "name": "Atlas",
+    "aliases": [],
+    "kind": "code",
+    "path": "~/Projects/atlas",
+    "repo": "someone/atlas",
+    "hub": "Projects/Atlas/atlas.md",
+    "active": false,
+    "autopilot": false
+  },
+  {
+    "id": "pocket",
+    "name": "Pocket OS",
+    "aliases": [
+      "pocket os"
+    ],
+    "kind": "code",
+    "path": "~/Projects/pocket",
+    "repo": "someone/pocket",
+    "hub": "Projects/Pocket OS/pocket-os.md",
+    "active": false,
+    "autopilot": false,
+    "autoMerge": true
+  },
+  {
+    "id": "home-server",
+    "name": "Home Server",
+    "aliases": [],
+    "kind": "vault",
+    "path": "vault",
+    "repo": null,
+    "hub": "Projects/Home Server/home-server.md",
+    "active": false,
+    "autopilot": false
+  }
+]

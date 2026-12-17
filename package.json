@@ -1,0 +1,17 @@
+{
+  "name": "marshal",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "marshal": "bin/marshal.mjs"
+  },
+  "scripts": {
+    "test": "TZ=US/Central MARSHAL_PROJECTS=test/fixtures/projects.json node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "One front door for your projects and your day, on your own Mac.",
+  "license": "MIT"
+}

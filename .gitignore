@@ -1,0 +1,6 @@
+node_modules/
+.superpowers/
+.claude/worktrees/
+*.log
+.DS_Store
+.results/

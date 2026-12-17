@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>local.marshal.helper</string>
+  <key>CFBundleName</key><string>Marshal Helper</string>
+  <key>CFBundleExecutable</key><string>Marshal Helper</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.8.0</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSCalendarsFullAccessUsageDescription</key><string>Marshal reads your calendar to plan your day and adds the events and time blocks you ask for.</string>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Marshal reads your reminders and adds the ones that come out of your mail, deadlines and plans.</string>
+  <key>NSAppleEventsUsageDescription</key><string>Marshal reads new mail in Mail to find bills, deadlines and replies, and opens reply drafts for you to send.</string>
+</dict>
+</plist>

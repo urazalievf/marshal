@@ -1,0 +1,130 @@
+import * as React from 'react';
+import { Check, ExternalLink, GitMerge, X } from 'lucide-react';
+import { api, type Waiting } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { canAct, isOwner, useMe } from '@/lib/me';
+import { Button } from '@/components/ui/button';
+import { Tip } from '@/components/ui/tooltip';
+import { act, Dot, Linkify, shortUrl, Tag } from '@/components/common';
+
+// What needs him (or whoever he shares Marshal with): one row per thing, answered in one click where it can be.
+
+export const LIFE = /^(life|ask):/;
+
+// What each kind of item can be answered with, in one click.
+export function useItem(w: Waiting, refresh: () => void) {
+  const runId = w.key.startsWith('run:') ? w.key.split(':')[1] : null;
+  const fromAgent = Boolean(runId) && /^run:[^:]+:\d+$/.test(w.key);
+  const id = w.key.replace(/^(life|ask):/, '');
+  const ask = (how: string, answer?: string) => act(api.post('/api/asks', { key: w.key, how, answer }), how === 'dismissed' ? 'Dropped' : 'Noted. The agent takes it from here.', refresh);
+  return {
+    answer: w.key.startsWith('ask:') ? (a: string) => act(api.post('/api/life/question', { id, answer: a }), 'Decided', refresh)
+      : fromAgent ? (a: string) => ask('answered', a) : null,
+    done: fromAgent ? () => ask('done') : w.key.startsWith('life:') ? () => act(api.post('/api/life/item', { id, action: 'done' }), 'Done', refresh) : null,
+    again: w.key.startsWith('pipe:') ? () => act(api.post('/api/pipelines/again', { url: w.url }), 'The agents go round once more', refresh) : null,
+    drop: fromAgent ? () => ask('dismissed')
+      : runId ? () => act(api.post(`/api/runs/${runId}/ack`), 'Dropped', refresh)
+      : /^(pipe|hold|draft):/.test(w.key) ? () => act(api.post('/api/pipelines/ack', { url: w.url }), 'Dropped', refresh)
+      : w.key.startsWith('life:') ? () => act(api.post('/api/life/item', { id, action: 'dismissed' }), 'Dropped', refresh) : null,
+  };
+}
+
+export function NeedsItem({ w, refresh, tag = true }: { w: Waiting; refresh: () => void; tag?: boolean }) {
+  const [open, setOpen] = React.useState(false);
+  const [own, setOwn] = React.useState('');
+  const me = useMe();
+  const mine = canAct(me, w.area);
+  const all = useItem(w, refresh);
+  const can = mine ? all : { answer: null, done: null, again: null, drop: null };
+  const options = w.options || [];
+  const actions = options.length > 0 || (can.done && !w.batch) || can.again;
+  return (
+    <div className="group px-4 py-3 hover:bg-accent/30 md:py-2.5">
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-start md:gap-4">
+        <div className="flex min-w-0 flex-1 gap-2.5">
+          <Dot tone={w.urgent ? 'bad' : w.batch ? 'neutral' : 'warn'} className="mt-[7px]" />
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className={cn('min-w-0 flex-1 text-left text-[13.5px] leading-[1.5] md:text-[13px]', LIFE.test(w.key) && 'private')}>
+            {w.text}
+          </button>
+          {tag && <Tag area={w.area} className="mt-0.5 hidden sm:inline-flex" />}
+          {can.drop && (
+            <Tip label={/^(pipe|hold|draft):/.test(w.key) ? 'Leave this PR alone' : 'Not needed'}>
+              <button onClick={can.drop} aria-label="Not needed" className="-m-1 h-fit rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100 md:order-last">
+                <X className="size-3.5" />
+              </button>
+            </Tip>
+          )}
+        </div>
+        {actions && (
+          <div className="flex flex-wrap gap-1.5 pl-[18px] md:max-w-[48%] md:shrink-0 md:justify-end md:pl-0">
+            {options.map((o, i) => (
+              <Button key={o} size="xs" variant={i === w.recommend ? 'default' : 'secondary'} className="h-auto min-h-8 max-w-full py-1 text-left whitespace-normal md:min-h-6 md:py-0.5" onClick={() => can.answer?.(o)}>{o}</Button>
+            ))}
+            {!options.length && can.done && !w.batch && (w.kind === 'decide'
+              ? !open && <Button size="xs" variant="secondary" onClick={() => setOpen(true)}>Answer</Button>
+              : <Button size="xs" variant="secondary" onClick={can.done}><Check /> Done</Button>)}
+            {can.again && <Button size="xs" onClick={can.again}>One more round</Button>}
+          </div>
+        )}
+      </div>
+      {open && (
+        <div className={cn('mt-2 space-y-2 pl-[18px] text-[12.5px] leading-[1.55] text-muted-foreground', LIFE.test(w.key) && 'private')}>
+          {w.more && <div className="max-h-60 overflow-y-auto break-words whitespace-pre-wrap"><Linkify text={w.more} /></div>}
+          {w.url && (
+            <a href={w.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[11.5px] hover:text-primary">
+              <ExternalLink className="size-3" /> {shortUrl(w.url)}
+            </a>
+          )}
+          {can.answer && (
+            <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (own.trim()) can.answer?.(own.trim()); }}>
+              <input value={own} onChange={(e) => setOwn(e.target.value)} placeholder="Or your own answer" aria-label="Your own answer"
+                className="h-9 min-w-0 flex-1 rounded-md border bg-card px-2.5 text-[13px] text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/40 md:h-7 md:px-2 md:text-[12px]" />
+              <Button size="xs" variant="secondary" type="submit" disabled={!own.trim()}>Send</Button>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MergeItem({ w, refresh, locked = false }: { w: Waiting; refresh: () => void; locked?: boolean }) {
+  const [busy, setBusy] = React.useState(false);
+  const me = useMe();
+  return (
+    <div className="flex items-center gap-3 px-4 py-2.5 hover:bg-accent/30 md:py-2" title={w.more}>
+      <GitMerge className="size-4 shrink-0 text-ok" />
+      <a href={w.url || undefined} target="_blank" rel="noreferrer" className="min-w-0 flex-1 text-[13.5px] leading-[1.5] hover:underline md:text-[13px]">{w.text}</a>
+      {canAct(me, 'work') && !(locked && !isOwner(me)) ? (
+        <Button size="xs" variant="secondary" disabled={busy} onClick={async () => {
+          setBusy(true);
+          await act(api.post('/api/prs/merge', { url: w.url }), 'Merged', refresh);
+          setBusy(false);
+        }}>{busy ? 'Merging…' : 'Merge'}</Button>
+      ) : locked ? <span className="text-[11px] text-muted-foreground">{me?.role === 'owner' ? '' : 'Owner merges'}</span> : null}
+    </div>
+  );
+}
+
+// Merging several takes a second click, since it cannot be undone.
+export function MergeAll({ n, refresh }: { n: number; refresh: () => void }) {
+  const [step, setStep] = React.useState<'idle' | 'armed' | 'busy'>('idle');
+  React.useEffect(() => {
+    if (step !== 'armed') return;
+    const t = setTimeout(() => setStep('idle'), 4000);
+    return () => clearTimeout(t);
+  }, [step]);
+  return (
+    <Button size="xs" disabled={step === 'busy'} onClick={async () => {
+      if (step === 'idle') return setStep('armed');
+      setStep('busy');
+      await act(api.post<{ merged: { url: string }[]; failed: { text: string; error: string }[] }>('/api/prs/merge-all'),
+        (r) => `Merged ${r.merged.length}${r.failed.length ? `. Not merged: ${r.failed.map((f) => `${f.text} (${f.error})`).join('; ')}` : ''}`, refresh);
+      setStep('idle');
+    }}>
+      <GitMerge /> {step === 'busy' ? 'Merging…' : step === 'armed' ? `Click again: merge ${n}` : `Merge all ${n}`}
+    </Button>
+  );
+}
+
+export const RANK = (w: Waiting) => (w.urgent ? 0 : w.kind === 'question' || w.kind === 'decide' ? 1 : w.kind === 'do' ? 2 : 3);

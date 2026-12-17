@@ -1,0 +1,34 @@
+[
+  {
+    "id": "website",
+    "name": "Website",
+    "aliases": ["site", "web"],
+    "kind": "code",
+    "path": "~/Projects/website",
+    "repo": "your-github-name/website",
+    "active": true,
+    "autopilot": false,
+    "autoMerge": true
+  },
+  {
+    "id": "shop",
+    "name": "Shop",
+    "aliases": ["store"],
+    "kind": "code",
+    "path": "~/Projects/shop",
+    "repo": "your-github-name/shop",
+    "active": true,
+    "autopilot": true,
+    "locked": true,
+    "rules": ["Never deploy. The pull request is the only output."]
+  },
+  {
+    "id": "notes",
+    "name": "Notes",
+    "kind": "vault",
+    "path": "vault",
+    "repo": null,
+    "active": false,
+    "autopilot": false
+  }
+]

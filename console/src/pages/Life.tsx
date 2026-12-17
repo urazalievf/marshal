@@ -43,7 +43,7 @@ export function Amounts({ text }: { text: string }) {
   const parts = text.split(/(\$\d[\d,]*(?:\.\d+)?)/g);
   return <>{parts.map((p, i) => (/^\$\d/.test(p) ? <span key={i} className="amount">{p}</span> : <React.Fragment key={i}>{p}</React.Fragment>))}</>;
 }
-const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+const money = (n: number) => `$${n.toLocaleString('en-US', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const KIND = {
   bill: { icon: Receipt, label: 'Bill' }, deadline: { icon: AlarmClock, label: 'Deadline' }, appointment: { icon: CalendarDays, label: 'Appointment' },

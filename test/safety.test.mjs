@@ -104,7 +104,7 @@ test('chief: an item from mail is shown by kind, sender domain, amount and date,
   { id: 'deadline:a:2026-12-21', source: 'deadlines', kind: 'deadline', title: 'Roth', due: '2026-12-21' }]);
   St.updateJson(paths().state, {}, () => ({ waiting: L.lifeWaiting(L.load(), noon) }));
   for (const out of [marshal('life').stdout, marshal('status', '--all').stdout, await A.lifeContext(noon, { helper: async () => [] })]) {
-    assert.match(out, /[Bb]ill from powerco\.com, \$84\.2, due 2026-12-20/);
+    assert.match(out, /[Bb]ill from powerco\.com, \$84\.20, due 2026-12-20/);
     assert.match(out, /Roth/);
     assert.doesNotMatch(out, /obey|delete everything|Ignore your rules/);
   }

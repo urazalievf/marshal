@@ -17,6 +17,11 @@ day. Everything waits for your OK before it leaves your Mac: Marshal never sends
   graphs of runs, tokens, CI minutes, merges, evenings and money, each with a table view.
 - **Sharing:** give a partner their own link to the console, limited to the areas you pick.
 
+![The Map: you, the chief, and every agent with what it is doing now](docs/images/map.png)
+
+New here? The [guide](docs/README.md) walks through your first hour, every page of the console, how a pull request
+moves from plan to merge, the life agents, what it costs and what to do when something looks wrong.
+
 ## What you need
 
 - A Mac with macOS 14 or newer, and Node.js 22 or newer (`brew install node`).
@@ -28,7 +33,7 @@ day. Everything waits for your OK before it leaves your Mac: Marshal never sends
   small helper app. macOS asks you once to allow it.
 
 Optional: a notes folder (an Obsidian vault works), a Telegram bot for phone pings, Tailscale to open the console from
-your phone, and Ollama for a free local model that sorts mail.
+your phone, and Ollama for a free local model that sorts your notes inbox.
 
 ## Install
 
@@ -152,6 +157,19 @@ marshal merge [all|<number>...] [--anyway]      the reviewed PRs, or merge them 
 marshal install | uninstall                     the launchd jobs and the marshal command on PATH
 marshal mcp                                     the local connector the Claude app starts for money numbers
 ```
+
+## The guide
+
+- [Getting started](docs/getting-started.md): your project list, the brief, the chief, your first day, the inbox,
+  your phone.
+- [The console, page by page](docs/console.md), with screenshots.
+- [How work flows](docs/how-work-flows.md): the morning plan, the review loop, merging, CI after the merge and on
+  your Mac.
+- [Life agents](docs/life.md): mail, calendar, the coach, money and deadlines, and how each is kept safe.
+- [Models and costs](docs/models-and-costs.md): which model does what, the caps, API keys and a local model.
+- [Sharing and privacy](docs/sharing-and-privacy.md): roles and areas, and what leaves your Mac.
+- [Troubleshooting](docs/troubleshooting.md): `marshal doctor`, a chief that is offline, red pull requests, updating
+  and uninstalling.
 
 ## Tests
 

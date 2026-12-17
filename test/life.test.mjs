@@ -332,3 +332,11 @@ test('coach: without a sheet it gets no connector, and it always sees the last d
   assert.match(seen.prompt, /SHEET123/);
   S.set('coach.sheetId', '');
 });
+
+test('a mail item names its amount with cents, and a whole amount without', () => {
+  const now = new Date('2026-12-17T18:00:00Z');
+  const line = (amount) => L.shortItem({ title: 'Electric bill due', amount, due: null }, now);
+  assert.equal(line(84.2), 'Electric bill due, $84.20');
+  assert.equal(line(1200), 'Electric bill due, $1,200');
+  assert.equal(line(null), 'Electric bill due');
+});

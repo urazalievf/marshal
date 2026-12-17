@@ -172,8 +172,9 @@ export function MoneyPage() {
               <>
                 <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
                   <Stat label="Net worth" value={usd(s.netWorth)} />
-                  <Stat label="Cash" value={usd(sum('cash'))} note={`${s.accounts.filter((a) => a.kind === 'cash').length} accounts`} />
-                  <Stat label="Owed on cards" value={usd(-sum('credit'))} />
+                  <Stat label="Cash" value={usd(sum('cash'))} note={((n) => `${n} account${n === 1 ? '' : 's'}`)(s.accounts.filter((a) => a.kind === 'cash').length)} />
+                  {/* || 0: with no card owed, -0 would show as "-$0". */}
+                  <Stat label="Owed on cards" value={usd(-sum('credit') || 0)} />
                   <Stat label={`Spent in ${s.month.label || 'this month'}`} value={usd(s.month.spent)} note={<Pace spent={s.month.spent} last={s.month.lastMonth} />} />
                 </div>
 

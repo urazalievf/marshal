@@ -41,7 +41,7 @@ function NodeCard({ n, wide = false }: { n: OrgNode; wide?: boolean }) {
   const prs = n.prs && prWords(n.prs);
   return (
     <button type="button" onClick={() => n.href && navigate(n.href)}
-      className={cn('w-full rounded-lg border bg-card px-3 py-2.5 text-left transition-colors hover:border-primary/40 hover:bg-accent/30',
+      className={cn('w-full surface px-3 py-2.5 text-left transition-[box-shadow,background-color] hover:bg-accent/30 hover:shadow-pop',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', n.state === 'running' && 'border-run/40',
         (n.state === 'off' || n.state === 'parked') && 'opacity-60', wide && 'py-3')}>
       <div className="flex items-center gap-2">

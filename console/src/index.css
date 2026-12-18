@@ -5,68 +5,96 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Command desk: ink-navy for action, one amber signal that means "needs you", quiet slate for the rest. */
+  /* Command desk. The rail and the instrument panel are ink in both looks: the one bold surface. Everything else is quiet
+     paper and white, with amber kept for one meaning only: it needs you. */
   --radius: 0.5rem;
-  --background: #f7f8fa;
-  --foreground: #141a26;
-  --panel: #eff2f6;
+  --background: #f3f5f8;
+  --foreground: #101828;
+  --panel: #eaeef3;
   --card: #ffffff;
-  --card-foreground: #141a26;
+  --card-foreground: #101828;
+  --raised: #f7f8fa;
   --popover: #ffffff;
-  --popover-foreground: #141a26;
+  --popover-foreground: #101828;
   --primary: #1f3c73;
   --primary-foreground: #ffffff;
   --secondary: #edf0f5;
   --secondary-foreground: #1a2233;
   --muted: #eef1f5;
-  --muted-foreground: #5b6576;
-  --accent: #e7ebf1;
-  --accent-foreground: #141a26;
-  --destructive: #c2372f;
-  --border: #e1e5ec;
-  --input: #d6dce5;
+  --muted-foreground: #5a6475;
+  --accent: #e8ecf2;
+  --accent-foreground: #101828;
+  --destructive: #c4372e;
+  --border: #e2e6ed;
+  --input: #d5dbe4;
   --ring: rgb(59 99 184 / 0.55);
-  --ok: #23845a;
+  --ok: #1f8a5b;
   --warn: #b26e00;
-  --run: #2c64d6;
+  --run: #2f6fe4;
+  --signal: #e59a1c;
+  /* The ink: the rail, the instrument panel, and their text. */
+  --ink: #0d1628;
+  --ink-2: #13203a;
+  --ink-line: rgb(255 255 255 / 0.08);
+  --ink-fg: #e6ebf4;
+  --ink-muted: #8794ab;
+  --ink-faint: #5d6a82;
+  /* Depth: a hairline ring, a contact shadow and a soft drop. */
+  --shadow-card: 0 0 0 1px rgb(16 24 40 / 0.06), 0 1px 2px rgb(16 24 40 / 0.05), 0 10px 24px -14px rgb(16 24 40 / 0.16);
+  --shadow-pop: 0 0 0 1px rgb(16 24 40 / 0.08), 0 12px 32px -8px rgb(16 24 40 / 0.22);
   /* Chart series, in a fixed order checked for color blindness on this card color; axis and grid ink. */
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
   --series-4: #f2a600;
   --series-5: #ee7fac;
+  --series-6: #7c5cff;
+  --series-7: #5f6b7d;
+  --series-8: #0fa5b8;
+  --series-9: #a8742a;
   --grid: #e8ebf0;
   --axis: #c2c8d2;
 }
 
 .dark {
-  --background: #0f141c;
+  --background: #0a0e15;
   --foreground: #e7ebf2;
-  --panel: #0b1017;
-  --card: #151b25;
+  --panel: #080b11;
+  --card: #10161f;
   --card-foreground: #e7ebf2;
-  --popover: #18202b;
+  --raised: #141b26;
+  --popover: #161d29;
   --popover-foreground: #e7ebf2;
   --primary: #8db0f5;
   --primary-foreground: #0d1a30;
-  --secondary: #1c2330;
+  --secondary: #1a2230;
   --secondary-foreground: #e2e7ef;
-  --muted: #1a212d;
+  --muted: #171e2a;
   --muted-foreground: #8f99ab;
-  --accent: #212938;
+  --accent: #1e2735;
   --accent-foreground: #eef1f6;
   --destructive: #f0645a;
-  --border: rgb(255 255 255 / 0.08);
+  --border: rgb(255 255 255 / 0.075);
   --input: rgb(255 255 255 / 0.12);
   --ring: rgb(141 176 245 / 0.55);
   --ok: #4cc38a;
   --warn: #f0b23e;
   --run: #6e9bf2;
+  --signal: #f4b04a;
+  --ink: #070a10;
+  --ink-2: #0d1320;
+  --ink-line: rgb(255 255 255 / 0.07);
+  --shadow-card: 0 0 0 1px rgb(255 255 255 / 0.06), 0 1px 2px rgb(0 0 0 / 0.4), 0 12px 28px -16px rgb(0 0 0 / 0.7);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 40px -10px rgb(0 0 0 / 0.8);
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
   --series-4: #d28e05;
   --series-5: #e24d8b;
+  --series-6: #9580ff;
+  --series-7: #98a3b5;
+  --series-8: #22b8cc;
+  --series-9: #c58f3e;
   --grid: rgb(255 255 255 / 0.07);
   --axis: rgb(255 255 255 / 0.2);
 }
@@ -100,6 +128,16 @@
   --color-ok: var(--ok);
   --color-warn: var(--warn);
   --color-run: var(--run);
+  --color-signal: var(--signal);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-line: var(--ink-line);
+  --color-ink-fg: var(--ink-fg);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --shadow-card: var(--shadow-card);
+  --shadow-pop: var(--shadow-pop);
 }
 
 @layer base {
@@ -121,6 +159,51 @@
     background: rgb(59 99 184 / 0.25);
   }
   :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+}
+
+@layer components {
+  /* A card: white on paper, a hairline ring and a soft drop instead of a border. */
+  .surface {
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+  }
+  /* The ink surfaces: the rail and the instrument panel. A faint lit corner and a fine grid, like a panel's face. */
+  .ink {
+    position: relative;
+    isolation: isolate;
+    color: var(--ink-fg);
+    background:
+      radial-gradient(120% 160% at 0% 0%, rgb(92 140 230 / 0.22), transparent 55%),
+      linear-gradient(180deg, var(--ink-2), var(--ink));
+  }
+  .ink-grid::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+    background-size: 22px 22px;
+    mask-image: linear-gradient(180deg, black, transparent 85%);
+    border-radius: inherit;
+  }
+}
+
+/* Project marks (components/marks.tsx): a tint per project, readable in both looks. */
+.pmark { background: hsl(var(--h) 70% 93%); color: hsl(var(--h) 55% 30%); box-shadow: inset 0 0 0 1px hsl(var(--h) 50% 50% / 0.14); }
+.dark .pmark { background: hsl(var(--h) 32% 20%); color: hsl(var(--h) 75% 80%); box-shadow: inset 0 0 0 1px hsl(var(--h) 60% 70% / 0.14); }
+
+/* A running agent's slot on the instrument panel: a slow sweep of light, so running reads at a glance. */
+@keyframes slot-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.slot-live::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28), transparent);
+  animation: slot-sweep 2.4s ease-in-out infinite;
 }
 
 /* Display settings (Settings > Display), set as attributes on <html> by App. */

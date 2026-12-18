@@ -1,11 +1,14 @@
 import * as React from 'react';
-import { Inbox, Play, X } from 'lucide-react';
-import { api, needsCount, zone, type State, type Waiting } from '@/lib/api';
+import { ArrowUpRight, CalendarDays, GitMerge, Inbox, MessageSquare, Play, X } from 'lucide-react';
+import { api, needsCount, usePoll, zone, type AgendaEvent, type Life, type State, type Waiting } from '@/lib/api';
+import { useInsights } from '@/lib/insights';
 import { navigate } from '@/lib/router';
-import { canAct, isOwner, useMe } from '@/lib/me';
+import { canAct, canSee, isOwner, useMe } from '@/lib/me';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
-import { act, AREA_DOT, AREA_LABEL, AREA_ORDER, AreaFilter, Empty, PageHeader, Table } from '@/components/common';
+import { act, AREA_DOT, AREA_LABEL, AREA_ORDER, AreaFilter, Count, Empty, KindBadge, PageHeader, Table } from '@/components/common';
+import { Instruments } from '@/components/instruments';
+import { ProjectMark } from '@/components/marks';
 import { cn } from '@/lib/utils';
 import { MergeAll, MergeItem, NeedsItem, RANK } from '@/components/needs';
 
@@ -17,8 +20,8 @@ function Heading({ area, title, count, action }: { area?: string; title?: string
   return (
     <div className="mb-2 flex min-h-8 items-center gap-2">
       {area && <span className={cn('size-2 rounded-full', AREA_DOT[area] || AREA_DOT.system)} />}
-      <h2 className="text-[14px] font-semibold">{title ?? AREA_LABEL[area || ''] ?? area}</h2>
-      {count !== undefined && <span className="text-[12.5px] text-muted-foreground">{count}</span>}
+      <h2 className="text-[14px] font-semibold tracking-[-0.01em]">{title ?? AREA_LABEL[area || ''] ?? area}</h2>
+      {count !== undefined && <Count n={count} />}
       <span className="flex-1" />
       {action}
     </div>
@@ -29,6 +32,102 @@ const sentence = (parts: string[]) => {
   const s = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] || '';
   return s ? `${s[0].toUpperCase()}${s.slice(1)}.` : '';
 };
+
+const time = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { timeZone: zone(), hour: 'numeric', minute: '2-digit' });
+// The server's own way of saying when ("Dec 17, 12:54 PM CT"), as a time to sort by. The year is this one, or last
+// year's for a December date seen in January.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const SHOWN = /^([A-Z][a-z]{2}) (\d{1,2}), (\d{1,2}):(\d{2}) (AM|PM)/;
+function shownAt(s: string) {
+  const m = SHOWN.exec(s);
+  if (!m) return 0;
+  const now = new Date();
+  const month = MONTHS.indexOf(m[1]);
+  const year = now.getFullYear() - (month > now.getMonth() + 1 ? 1 : 0);
+  return new Date(year, month, Number(m[2]), (Number(m[3]) % 12) + (m[5] === 'PM' ? 12 : 0), Number(m[4])).getTime();
+}
+const clockOf = (s: string) => { const m = SHOWN.exec(s); return m ? `${m[3]}:${m[4]} ${m[5]}` : s; };
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: zone() });
+
+function SideHead({ icon, title, to, label }: { icon: React.ReactNode; title: string; to?: string; label?: string }) {
+  return (
+    <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
+      <span className="text-muted-foreground [&_svg]:size-3.5">{icon}</span>
+      <h3 className="flex-1 text-[13px] font-semibold">{title}</h3>
+      {to && (
+        <a href={to} onClick={(e) => { e.preventDefault(); navigate(to); }} className="inline-flex items-center gap-0.5 text-[12px] text-muted-foreground hover:text-foreground">
+          {label}<ArrowUpRight className="size-3" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+// What is happening beside the list: the agents at work, the next things on the calendar, what merged lately.
+function Side({ state }: { state: State }) {
+  const me = useMe();
+  const calendar = canSee(me, 'calendar');
+  const { data: life } = usePoll<Life>(calendar ? '/api/life' : null, 30_000);
+  const work = canSee(me, 'work');
+  const name = (id: string) => state.projects.find((p) => p.id === id)?.name || id;
+  const now = Date.now();
+  const soon: AgendaEvent[] = (life?.agenda ?? []).filter((e) => new Date(e.end).getTime() > now).slice(0, 5);
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: zone() });
+  const merged = state.pipelines.filter((p) => p.stage === 'merged' && p.mergedAt)
+    .map((p) => ({ p, at: shownAt(p.mergedAt!) })).filter((x) => now - x.at < 36 * 3_600_000)
+    .sort((a, b) => b.at - a.at).slice(0, 4);
+  return (
+    <aside className="surface divide-y self-start overflow-hidden">
+      {work && (
+        <div className="pb-2">
+          <SideHead icon={<span className="block size-2 rounded-full bg-run" />} title="Working now" to="/agents" label="Agents" />
+          {state.agents.running.length ? state.agents.running.map((a) => (
+            <div key={a.id} className="flex items-center gap-2.5 px-4 py-1.5">
+              <ProjectMark id={a.project} name={name(a.project)} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[12.5px] font-medium">{name(a.project)}</div>
+                <div className="truncate text-[11.5px] text-muted-foreground" title={a.instruction}>{a.instruction}</div>
+              </div>
+              <div className="flex shrink-0 flex-col items-end gap-0.5">
+                <KindBadge kind={a.kind} model={a.model} />
+                <span className={cn('text-[11px] tabular-nums', a.stuck ? 'text-warn' : 'text-muted-foreground')}>{a.minutes} min</span>
+              </div>
+            </div>
+          )) : <p className="px-4 pb-1.5 text-[12.5px] text-muted-foreground">Nothing running. Start today's plan or message the chief.</p>}
+        </div>
+      )}
+      {calendar && (
+        <div className="pb-2">
+          <SideHead icon={<CalendarDays />} title="Next on the calendar" to="/life" label="Life" />
+          {soon.length ? soon.map((e) => (
+            <div key={e.id + e.start} className="flex gap-3 px-4 py-1.5 text-[12.5px]">
+              <span className="w-[62px] shrink-0 text-muted-foreground tabular-nums">
+                {e.allDay ? 'All day' : time(e.start)}
+                {dayOf(e.start) !== today && <span className="block text-[11px]">{new Date(e.start).toLocaleDateString('en-US', { timeZone: zone(), weekday: 'short' })}</span>}
+              </span>
+              <span className="private min-w-0 flex-1">
+                <span className="block truncate font-medium">{e.title}</span>
+                <span className="block truncate text-[11.5px] text-muted-foreground">{e.calendar}</span>
+              </span>
+            </div>
+          )) : <p className="px-4 pb-1.5 text-[12.5px] text-muted-foreground">{life ? 'Nothing else on the calendar today or tomorrow.' : 'Reading the calendar…'}</p>}
+        </div>
+      )}
+      {work && (
+        <div className="pb-2">
+          <SideHead icon={<GitMerge />} title="Merged lately" to="/work" label="Plan and PRs" />
+          {merged.length ? merged.map(({ p }) => (
+            <a key={p.pr} href={p.pr} target="_blank" rel="noreferrer" title={`${name(p.project)} #${p.number}, merged ${p.mergedAt}`} className="flex items-center gap-2.5 px-4 py-1.5 hover:bg-accent/40">
+              <ProjectMark id={p.project} name={name(p.project)} size={20} />
+              <span className="min-w-0 flex-1 truncate text-[12.5px]">{p.title}</span>
+              <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">{clockOf(p.mergedAt!)}</span>
+            </a>
+          )) : <p className="px-4 pb-1.5 text-[12.5px] text-muted-foreground">Nothing merged in the last day and a half.</p>}
+        </div>
+      )}
+    </aside>
+  );
+}
 
 // The front page: everything that needs someone today, grouped by area, with the plan and the merges first.
 export function TodayPage({ state, refresh }: { state: State; refresh: () => void }) {
@@ -61,21 +160,28 @@ export function TodayPage({ state, refresh }: { state: State; refresh: () => voi
     now.length ? `${now.length} to answer or finish` : '',
   ].filter(Boolean));
   const first = me?.name?.split(' ')[0];
+  const insights = useInsights().data;
+  const seeWork = canSee(me, 'work');
 
   return (
     <>
       <PageHeader title="Today" sub={today()}>
-        {isOwner(me) && <Button size="sm" variant="ghost" onClick={() => navigate('/chief')}>Talk to the chief</Button>}
+        {isOwner(me) && <Button size="sm" variant="secondary" onClick={() => navigate('/chief')}><MessageSquare /> Talk to the chief</Button>}
       </PageHeader>
       <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[860px] space-y-7 px-4 pt-6 pb-10 md:px-8 md:pt-9">
+        <div className="mx-auto max-w-[1320px] space-y-6 px-4 pt-6 pb-12 md:px-8 md:pt-8">
           <div>
             <p className="text-[13px] text-muted-foreground">{greeting()}{first ? `, ${first}` : ''}. {today()}.</p>
-            <h2 className="mt-1 text-[26px] leading-[1.15] font-semibold tracking-[-0.022em] md:text-[30px]">
+            <h2 className="mt-1 text-[26px] leading-[1.15] font-semibold tracking-[-0.025em] md:text-[32px]">
               {total ? `${total} ${total === 1 ? 'thing needs' : 'things need'} you` : 'All clear'}
             </h2>
-            <p className="mt-1.5 max-w-[60ch] text-[14px] text-muted-foreground">{total ? brief : 'Marshal checks every 5 minutes. New items show up here, grouped by area.'}</p>
+            <p className="mt-1.5 max-w-[64ch] text-[14px] text-muted-foreground">{total ? brief : 'Marshal checks every 5 minutes. New items show up here, grouped by area.'}</p>
           </div>
+
+          <Instruments state={state} insights={insights ?? null} counts={counts} total={total} work={seeWork} />
+
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 space-y-7">
 
           {(Object.keys(counts).length > 1 || picks.length > 1) && (
             <div className="flex flex-col gap-3 md:flex-row md:items-center">
@@ -140,6 +246,9 @@ export function TodayPage({ state, refresh }: { state: State; refresh: () => voi
               {later && <Table className="mt-2 divide-y">{shownLater.map((w) => <NeedsItem key={w.key} w={w} refresh={refresh} />)}</Table>}
             </section>
           )}
+          </div>
+          <Side state={state} />
+          </div>
         </div>
       </div>
     </>

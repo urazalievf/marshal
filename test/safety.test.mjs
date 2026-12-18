@@ -67,7 +67,7 @@ test('planner: switched off means no morning plan', async () => {
   S.setAgent('planner', null);
 });
 
-test('planner: tasks are planned without private life text, questions are asked in their own call, and one failing does not lose the other', () => {
+test('planner: tasks are planned without private life text, questions are asked in their own call, and one failing does not lose the other', async () => {
   fresh();
   const gather = () => Ceo.gatherContext(loadProjects(), { issues: () => [], readHub: () => '', openPrs: [], runs: [], brief: 'B', now: noon, today: [] });
   const calls = [];
@@ -76,7 +76,7 @@ test('planner: tasks are planned without private life text, questions are asked 
     if (/"tasks"/.test(after(argv, '--json-schema'))) return JSON.stringify({ total_cost_usd: 0.2, structured_output: { summary: 's', weekReview: '', tasks: [{ project: 'website', kind: 'build', title: 'T', instruction: 'I', why: 'w' }] } });
     return JSON.stringify({ total_cost_usd: 0.1, structured_output: { questions: [{ area: 'money', question: 'Q?', why: 'w', options: ['A', 'B'], recommend: 1 }] } });
   };
-  const plan = Ceo.runCeo({ now: noon, life: 'PRIVATE CASE DATE' }, { runner, gather });
+  const plan = await Ceo.runCeo({ now: noon, life: 'PRIVATE CASE DATE' }, { runner, gather });
   assert.equal(plan.tasks.length, 1);
   assert.equal(calls.length, 2);
   assert.doesNotMatch(calls[0].input, /PRIVATE CASE DATE/);
@@ -85,7 +85,7 @@ test('planner: tasks are planned without private life text, questions are asked 
   assert.equal(L.load().questions[0].question, 'Q?');
   assert.equal(T.activity().filter((a) => a.agent === 'planner').reduce((s, a) => s + (a.cost || 0), 0).toFixed(1), '0.3');
   const half = (argv, input) => (/"tasks"/.test(after(argv, '--json-schema')) ? runner(argv, input) : 'broken');
-  assert.equal(Ceo.runCeo({ now: noon, life: 'x' }, { runner: half, gather }).tasks.length, 1);
+  assert.equal((await Ceo.runCeo({ now: noon, life: 'x' }, { runner: half, gather })).tasks.length, 1);
 });
 
 // ---------- what leaves this Mac, and what the chief sees ----------

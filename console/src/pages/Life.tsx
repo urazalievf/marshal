@@ -66,7 +66,7 @@ function QuestionCard({ q, refresh }: { q: Question; refresh: () => void }) {
     setBusy(false);
   };
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="surface p-4">
       <div className="flex items-start gap-2.5">
         <CircleHelp className="mt-0.5 size-4 shrink-0 text-primary" />
         <div className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ function Agenda({ events, today }: { events: AgendaEvent[]; today: string }) {
   const when = (e: AgendaEvent, d: string) => (e.allDay ? 'All day' : new Date(e.start).getTime() >= from(d) ? time(e.start)
     : new Date(e.end).getTime() < from(addDays(d, 1)) ? `to ${time(e.end)}` : 'All day');
   return (
-    <div className="rounded-lg border bg-card">
+    <div className="surface">
       {days.map((d, n) => {
         const list = events.filter((e) => on(e, d));
         return (
@@ -239,7 +239,7 @@ function Coach({ life, refresh }: { life: Life; refresh: () => void }) {
   const a = life.agents.coach;
   const week = life.log.slice(0, 7).reverse();
   return (
-    <div className="flex flex-col rounded-lg border bg-card">
+    <div className="flex flex-col surface">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-2.5">
         <Dumbbell className="size-3.5 text-primary" />
         <span className="text-[13px] font-medium whitespace-nowrap">{m ? TOUCH[m.touch] : 'Coach'}</span>
@@ -356,7 +356,7 @@ function ItemSheet({ i, today, onClose, refresh }: { i: LifeItem | null; today: 
           </div>
           {i.why && <p className="private text-[13px] leading-[1.6]"><Amounts text={i.why} /></p>}
           {i.mail && (
-            <div className="rounded-lg border bg-card px-3.5 py-3 text-[12.5px]">
+            <div className="surface px-3.5 py-3 text-[12.5px]">
               <div className="private font-medium">{i.mail.subject}</div>
               <div className="private mt-0.5 text-muted-foreground">{i.mail.from} · {stamp(i.mail.at)} · {i.mail.account}</div>
               <Button size="xs" variant="secondary" className="mt-2.5" onClick={() => act(api.post('/api/life/item', { id: i.id, action: 'openMail' }), 'Opened in Mail')}>
@@ -423,7 +423,7 @@ function ItemSheet({ i, today, onClose, refresh }: { i: LifeItem | null; today: 
 function ReportCard({ id, title, icon: Icon, r, life, refresh }: { id: string; title: string; icon: typeof Mail; r?: LifeReport; life: Life; refresh: () => void }) {
   const a = life.agents[id];
   return (
-    <div className="rounded-lg border bg-card">
+    <div className="surface">
       <div className="flex items-center gap-2 border-b px-4 py-2.5">
         <Icon className="size-3.5 text-primary" />
         <span className="text-[13px] font-medium">{title}</span>
@@ -479,7 +479,7 @@ function DeadlineEditor({ open, onClose, list, refresh }: { open: boolean; onClo
         <div className="scrollbar-thin flex-1 space-y-2 overflow-y-auto px-5 py-4">
           {rows.length === 0 && <div className="py-8 text-center text-xs text-muted-foreground">Nothing yet. Add a tax date, a renewal or a home task.</div>}
           {rows.map((r, n) => (
-            <div key={n} className="rounded-lg border bg-card p-3">
+            <div key={n} className="surface p-3">
               <div className="flex gap-2">
                 <Input value={r.title} onChange={(e) => set(n, { title: e.target.value })} placeholder="What is due" />
                 <Tip label="Remove"><Button size="icon" variant="ghost" onClick={() => setRows((x) => x.filter((_, k) => k !== n))}><Trash2 /></Button></Tip>
@@ -556,7 +556,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
   const writes = life.writes.filter((w) => !w.undone).slice(0, 8);
   const mail = life.agents.mail;
   const table = (list: LifeItem[]) => (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden surface">
       {list.map((i) => <ItemRow key={i.id} i={i} today={today} onOpen={() => setOpenId(i.id)} refresh={refresh} />)}
     </div>
   );
@@ -572,7 +572,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
         {isOwner(me) && <Button size="sm" variant="secondary" onClick={() => navigate('/settings/agents')}>Agents</Button>}
       </PageHeader>
       <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1040px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
+        <div className="mx-auto max-w-[1200px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
           <div className="mb-5"><AreaFilter counts={counts} value={area} onChange={setArea} /></div>
           {asks.length > 0 && (
             <Section title="Decide" count={asks.length}>
@@ -607,7 +607,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
               <Empty icon={<Check />} title="Nothing else is open">Bills, deadlines, appointments and people waiting on you land here from mail, your deadlines and the weekly checks.</Empty>
             )}
             {showDone && (hidden.length > 0 || done.length > 0) && (
-              <div className="mt-3 overflow-hidden rounded-lg border bg-card opacity-75">
+              <div className="mt-3 overflow-hidden surface opacity-75">
                 {[...hidden, ...done].map((i) => (
                   <div key={i.id} onClick={() => setOpenId(i.id)} className="flex min-h-9 cursor-pointer items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0 hover:bg-accent/50">
                     <span className={cn('min-w-0 flex-1 truncate', i.status !== 'open' && 'line-through', isPrivate(i) && 'private')}>{i.title}</span>
@@ -632,7 +632,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
 
           <div className="grid gap-4 md:grid-cols-2">
             <Section title="Deadlines" count={life.deadlines.length} action={me?.role !== 'viewer' && <Button size="xs" variant="ghost" onClick={() => setEditing(true)}><PenLine /> Edit</Button>}>
-              <div className="overflow-hidden rounded-lg border bg-card">
+              <div className="overflow-hidden surface">
                 {upcoming.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">No deadlines yet. Add tax dates, renewals and home tasks.</div>}
                 {upcoming.slice(0, 8).map(({ d, when }, n) => (
                   <div key={d.id || n} className="flex min-h-9 items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0">
@@ -643,7 +643,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
               </div>
             </Section>
             <Section title="Added by Marshal" count={writes.length}>
-              <div className="overflow-hidden rounded-lg border bg-card">
+              <div className="overflow-hidden surface">
                 {writes.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">Reminders and events Marshal adds show here, each with an undo.</div>}
                 {writes.map((w) => (
                   <div key={w.id} className="flex min-h-9 items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0">
@@ -658,7 +658,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
 
           {life.decisions.length > 0 && (
             <Section title="Recent decisions" count={life.decisions.length} action={<span className="text-[11px] text-muted-foreground">Also in your vault: Projects/Marshal/decisions.md</span>}>
-              <div className="overflow-hidden rounded-lg border bg-card">
+              <div className="overflow-hidden surface">
                 {life.decisions.filter((d) => shown(d.area)).map((d, n) => (
                   <div key={`${d.at}${n}`} className="flex min-h-9 items-baseline gap-3 border-b px-4 py-2 text-xs last:border-b-0">
                     <span className="w-[120px] shrink-0 text-muted-foreground tabular-nums">{stamp(d.at)}</span>
@@ -673,7 +673,7 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
           )}
           {life.decisions.length === 0 && decided.length > 0 && (
             <Section title="Decided" count={decided.length}>
-              <div className="overflow-hidden rounded-lg border bg-card">
+              <div className="overflow-hidden surface">
                 {decided.map((q) => (
                   <div key={q.id} className="private flex min-h-9 items-baseline gap-3 border-b px-4 py-2 text-xs last:border-b-0">
                     <span className="min-w-0 flex-1 text-muted-foreground">{q.question}</span><span className="max-w-[45%] font-medium">{q.answer}</span>

@@ -58,6 +58,8 @@ all of it. Their findings are in `marshal life`; you never read their mail or ac
 - Career, contract, immigration and health notes are the most private. Never put their details into an issue, a PR, a
   project run or anything else that leaves this Mac.
 - Settings are changed by them in the console under Settings. If they ask you to change one, tell them where it is.
+  Other providers (Gemini, Grok, OpenAI, OpenRouter) for the Planner, Mail, Career and quick jobs are chosen in
+  Settings > Agents and Settings > Models and limits; their keys are theirs to add in Terminal.
 
 ## Rules
 

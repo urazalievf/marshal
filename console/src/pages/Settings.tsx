@@ -1,8 +1,10 @@
 import * as React from 'react';
 import {
-  Activity, Bell, Bot, CalendarDays, Check, Copy, Cpu, FolderGit2, Lock, Monitor, Pause, Play, Plug, RotateCcw, ShieldCheck, SlidersHorizontal, TriangleAlert, Users,
+  Activity, Bell, Bot, CalendarDays, Check, Copy, Cpu, ExternalLink, KeyRound, FolderGit2, Lock, Monitor, Pause, Play, Plug, RotateCcw, ShieldCheck, SlidersHorizontal, TriangleAlert, Users,
 } from 'lucide-react';
-import { api, usePoll, type Connection, type ActivityRow, type AgentConfig, type People, type Person, type Setting, type SettingsData, type State } from '@/lib/api';
+import { api, usePoll, type Connection, type ActivityRow, type AgentConfig, type People, type Person, type Provider, type Setting, type SettingsData, type State } from '@/lib/api';
+import { ModelPicker, providerModels, useProviders } from '@/components/model-picker';
+import { modelColor, PROVIDER_LABEL } from '@/lib/models';
 import { navigate, usePath } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -30,7 +32,7 @@ const SECTIONS = [
 const stamp = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-type Ctx = { data: SettingsData; set: (key: string, value: unknown) => void; refresh: () => void };
+type Ctx = { data: SettingsData; set: (key: string, value: unknown) => void; refresh: () => void; providers: Provider[] };
 
 function Card({ title, children, action }: { title?: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
@@ -40,7 +42,7 @@ function Card({ title, children, action }: { title?: string; children: React.Rea
           <h3 className="text-[14px] font-semibold">{title}</h3>{action}
         </div>
       )}
-      <div className="overflow-hidden rounded-lg border bg-card">{children}</div>
+      <div className="overflow-hidden surface">{children}</div>
     </div>
   );
 }
@@ -71,6 +73,9 @@ function Control({ s, ctx }: { s: Setting; ctx: Ctx }) {
         </Select>
       );
     }
+  }
+  if (s.type === 'select' && s.providers) {
+    return <ModelPicker label={s.label} value={String(v)} claude={s.options!} providers={ctx.providers} onChange={(x) => ctx.set(s.key, x)} />;
   }
   switch (s.type) {
     case 'bool': return <Switch aria-label={s.label} checked={v === true} onCheckedChange={(x) => ctx.set(s.key, x)} />;
@@ -151,7 +156,7 @@ function AgentCard({ a, ctx }: { a: AgentConfig; ctx: Ctx }) {
     if (list.join() !== (a.times || []).join()) change({ times: list });
   };
   return (
-    <div className={cn('mb-4 overflow-hidden rounded-lg border bg-card', !a.enabled && 'opacity-70')}>
+    <div className={cn('mb-4 overflow-hidden surface', !a.enabled && 'opacity-70')}>
       <div className="flex items-start gap-3 px-4 py-3.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -169,10 +174,15 @@ function AgentCard({ a, ctx }: { a: AgentConfig; ctx: Ctx }) {
         <div className="flex items-center gap-2">
           {a.tier === 'none' ? <span className="pt-1.5 text-muted-foreground">Plain code. It calls no model and costs nothing.</span> : (
             <>
-              <Select aria-label={`${a.name} model`} value={a.tier} onChange={(e) => change({ tier: e.target.value })}>
-                {['haiku', 'sonnet', 'opus', 'fable'].map((t) => <option key={t} value={t}>{cap(t)}</option>)}
-              </Select>
-              <span className="text-xs text-muted-foreground">{TIER_HELP[a.tier]}</span>
+              {a.providers ? (
+                <ModelPicker label={`${a.name} model`} value={a.tier} providers={ctx.providers} onChange={(t) => change({ tier: t })}
+                  claude={['haiku', 'sonnet', 'opus', 'fable'].map((t) => ({ value: t, label: cap(t) }))} />
+              ) : (
+                <Select aria-label={`${a.name} model`} value={a.tier} onChange={(e) => change({ tier: e.target.value })}>
+                  {['haiku', 'sonnet', 'opus', 'fable'].map((t) => <option key={t} value={t}>{cap(t)}</option>)}
+                </Select>
+              )}
+              <span className="text-xs text-muted-foreground">{TIER_HELP[a.tier] || (a.tier.includes(':') ? `If it does not answer, Claude does the job.` : '')}</span>
             </>
           )}
         </div>
@@ -300,7 +310,7 @@ function Privacy({ ctx }: { ctx: Ctx }) {
           <Confirm label="Delete all" onConfirm={() => act(api.post('/api/settings/delete', { what: 'all' }), 'Deleted', ctx.refresh)} />
         </Line>
       </Card>
-      <div className="flex gap-2.5 rounded-lg border bg-card px-4 py-3 text-xs leading-[1.6] text-muted-foreground">
+      <div className="flex gap-2.5 surface px-4 py-3 text-xs leading-[1.6] text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
         <div>
           Everything is stored on this Mac, in Marshal's own folder. Text goes to Claude only when an agent needs it for its job, through your own Claude sign-in.
@@ -363,14 +373,54 @@ function Notifications({ ctx }: { ctx: Ctx }) {
   );
 }
 
+// Other companies' models: whether each key is in the Keychain, the Terminal line that adds one, and a check that asks the
+// provider for its models (it costs nothing). Keys never pass through the console.
+function ProviderRow({ p }: { p: Provider }) {
+  const [copied, setCopied] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const check = async () => {
+    setBusy(true);
+    await act(providerModels(p.id, true), (m) => `${p.name} answered with ${m.length} model${m.length === 1 ? '' : 's'}`);
+    setBusy(false);
+  };
+  return (
+    <Line label={<span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: modelColor(p.id) }} />{p.name}
+      {p.connected ? <Badge tone="ok"><KeyRound /> Key in Keychain</Badge> : <Badge>No key</Badge>}</span>}
+      help={p.connected ? 'Ready. Pick its models for the Planner, Mail or Career under Agents, or for quick jobs below.'
+        : <>Get a key on <a className="text-primary hover:underline" href={p.keys} target="_blank" rel="noreferrer">{p.keys.replace(/^https:\/\//, '')}</a>, then run the command in Terminal and paste the key when macOS asks.</>}>
+      {!p.connected && (
+        <Tip label={p.addKey}>
+          <Button size="xs" variant="secondary" onClick={() => { navigator.clipboard.writeText(p.addKey).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}>
+            {copied ? <Check /> : <Copy />} {copied ? 'Copied' : 'Copy Terminal command'}
+          </Button>
+        </Tip>
+      )}
+      {p.connected && <Button size="xs" variant="secondary" disabled={busy} onClick={check}>{busy ? 'Checking…' : 'Check'}</Button>}
+      <a href={p.keys} target="_blank" rel="noreferrer" aria-label={`${p.name} keys page`} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"><ExternalLink className="size-3.5" /></a>
+    </Line>
+  );
+}
+
 function Models({ ctx }: { ctx: Ctx }) {
   const kinds = keysOf(ctx, 'models').filter((k) => k.startsWith('kinds.'));
+  const on = ctx.providers.filter((p) => p.connected).map((p) => PROVIDER_LABEL[p.id] || p.name);
   return (
     <>
       <Rows ctx={ctx} title="Which model does what in projects" keys={kinds} />
       <Rows ctx={ctx} title="Limits" keys={['caps.fable', 'caps.opus', 'maxParallelRuns', 'autoCaps.perProject', 'autoCaps.total']} />
       <Rows ctx={ctx} title="Sign-in" keys={keysOf(ctx, 'models').filter((k) => k.startsWith('auth.'))} />
-      <Rows ctx={ctx} title="Local model" keys={['local.enabled', 'local.model']} />
+      {ctx.providers.length > 0 && (
+        <Card title="Other companies' models">
+          {ctx.providers.map((p) => <ProviderRow key={p.id} p={p} />)}
+          <div className="bg-raised px-4 py-3 text-xs leading-[1.6] text-muted-foreground">
+            The Planner, Mail, Career and quick jobs can use these; they work without tools. Coach, Money and Balances read your
+            connectors, and project agents run in Claude Code, so they stay on Claude. What an agent reads goes to the company whose
+            model you pick: for Mail, that is the text of your new mail. If a model does not answer, Claude does that job.
+            {on.length ? ` Ready now: ${on.join(', ')}.` : ''}
+          </div>
+        </Card>
+      )}
+      <Rows ctx={ctx} title="Quick jobs and the local model" keys={['cheap', 'local.enabled', 'local.model']} />
       <p className="text-xs leading-[1.6] text-muted-foreground">The chief itself runs on Opus. The life agents (mail, coach, money, career, planner) pick their model under Agents.</p>
     </>
   );
@@ -548,7 +598,7 @@ function Sharing({ ctx }: { ctx: Ctx }) {
           </div>
         </div>
       </Card>
-      <div className="flex gap-2.5 rounded-lg border bg-card px-4 py-3 text-xs leading-[1.6] text-muted-foreground">
+      <div className="flex gap-2.5 surface px-4 py-3 text-xs leading-[1.6] text-muted-foreground">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-ok" />
         <div>
           The chief, Settings, Sharing and Marshal's own alerts stay yours. Projects marked locked in your project list merge only by an owner. Every answer, approval and merge is
@@ -570,7 +620,7 @@ function ActivityLog() {
         <span>{list.length} entries, newest first</span>
         <Tip label="What these calls would cost at API prices. On your Claude subscription they count against your usage instead."><span className="amount tabular-nums">About ${total.toFixed(2)} at API prices</span></Tip>
       </div>
-      <div className="overflow-hidden rounded-lg border bg-card">
+      <div className="overflow-hidden surface">
         <div className="flex h-9 items-center gap-3 border-b bg-muted/40 px-4 text-[11px] font-medium text-muted-foreground">
           <span className="w-[120px]">When</span><span className="w-[80px]">Agent</span><span className="w-[60px]">Model</span><span className="flex-1">What it did, and what it read</span><span className="w-[60px] text-right">Cost</span>
         </div>
@@ -599,14 +649,15 @@ export function SettingsPage({ state, refresh: refreshState }: { state: State; r
   const id = SECTIONS.find((s) => path === `/settings/${s.id}`)?.id || 'general';
   const section = SECTIONS.find((s) => s.id === id)!;
   const { data, error, refresh: reload } = usePoll<SettingsData>('/api/settings', 8000);
+  const prov = useProviders();
   const [local, setLocal] = React.useState<Record<string, unknown>>({});
-  const refresh = () => { reload(); refreshState(); };
+  const refresh = () => { reload(); refreshState(); prov.refresh(); };
   const set = async (key: string, value: unknown) => {
     setLocal((l) => ({ ...l, [key]: value }));
     await act(api.post('/api/settings', { key, value }), undefined, refresh);
     setLocal((l) => { const n = { ...l }; delete n[key]; return n; });
   };
-  const ctx: Ctx | null = data ? { data: { ...data, values: { ...data.values, ...local } }, set, refresh } : null;
+  const ctx: Ctx | null = data ? { data: { ...data, values: { ...data.values, ...local } }, set, refresh, providers: prov.data?.providers ?? [] } : null;
   const warn = data && (!data.helper || data.access?.error || ['calendar', 'reminders', 'mail'].some((k) => data.access?.[k as 'mail'] !== 'allowed'));
   return (
     <>
@@ -624,7 +675,7 @@ export function SettingsPage({ state, refresh: refreshState }: { state: State; r
           ))}
         </nav>
         <div className="scrollbar-thin min-w-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[760px] px-4 pt-5 pb-10 md:px-8 md:pt-6">
+          <div className="mx-auto max-w-[820px] px-4 pt-5 pb-10 md:px-8 md:pt-6">
             {!ctx ? <div className="py-20 text-center text-muted-foreground">{error ? `Cannot load: ${error}` : 'Loading…'}</div>
               : id === 'general' ? <General ctx={ctx} />
               : id === 'agents' ? <Agents ctx={ctx} />

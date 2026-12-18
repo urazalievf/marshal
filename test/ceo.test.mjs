@@ -54,7 +54,7 @@ test('ceoPrompt carries the brief, each project, the safety rules, and the week 
   assert.match(C.ceoPrompt(C.gatherContext(projects, { ...gatherDeps, now: sun })), /what shipped this week/);
 });
 
-test('runCeo calls Fable with no tools or connectors, falls back to Opus, and returns a normalized plan', () => {
+test('runCeo calls Fable with no tools or connectors, falls back to Opus, and returns a normalized plan', async () => {
   let argv;
   let input;
   const runner = (a, i) => {
@@ -62,7 +62,7 @@ test('runCeo calls Fable with no tools or connectors, falls back to Opus, and re
     return JSON.stringify({ structured_output: { summary: 'Focus on launch', weekReview: '', tasks: [
       { project: 'shop', kind: 'build', title: 'Fix login color', instruction: 'Change it', why: 'launch' }] } });
   };
-  const plan = C.runCeo({ now: wed }, { runner, gather: () => C.gatherContext(projects, { ...gatherDeps, now: wed }) });
+  const plan = await C.runCeo({ now: wed }, { runner, gather: () => C.gatherContext(projects, { ...gatherDeps, now: wed }) });
   for (const flag of ['-p', '--tools', '--strict-mcp-config', '--no-session-persistence', '--json-schema'])
     assert.ok(argv.includes(flag), flag);
   assert.equal(argv[argv.indexOf('--model') + 1], 'fable');
@@ -73,10 +73,10 @@ test('runCeo calls Fable with no tools or connectors, falls back to Opus, and re
   assert.equal(plan.summary, 'Focus on launch');
 });
 
-test('runCeo throws on output it cannot use', () => {
+test('runCeo throws on output it cannot use', async () => {
   const gather = () => C.gatherContext(projects, { ...gatherDeps, now: wed });
-  assert.throws(() => C.runCeo({ now: wed }, { runner: () => 'not json', gather }));
-  assert.throws(() => C.runCeo({ now: wed }, { runner: () => '{"result":"x"}', gather }));
+  await assert.rejects(() => C.runCeo({ now: wed }, { runner: () => 'not json', gather }));
+  await assert.rejects(() => C.runCeo({ now: wed }, { runner: () => '{"result":"x"}', gather }));
 });
 
 test('the CEO is told what is already on today\'s plan, so Plan again does not repeat it', () => {

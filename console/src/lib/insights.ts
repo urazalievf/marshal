@@ -18,7 +18,9 @@ export type Insights = {
   org?: { you: string; chief: OrgNode; branches: { id: string; label: string; nodes: OrgNode[] }[] };
   flow?: FlowStep[];
   projects?: ProjectStat[];
-  budget?: { runs: DayRow[]; tokens: DayRow[]; ci: Point[]; ciFree: number };
+  budget?: { runs: DayRow[]; tokens: DayRow[]; ci: Point[]; ciFree: number;
+    // Other companies' models: tokens per day (input and output, in thousands), and cost where the provider reports it.
+    providers?: { tokens: DayRow[]; cost: Record<string, number>; calls: Record<string, number> } };
   life?: DayRow[];
   money?: { netWorth: Point[]; spent: Point[] };
 };

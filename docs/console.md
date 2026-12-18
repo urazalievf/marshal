@@ -8,8 +8,14 @@ morning plan. Every chart has a table button in its corner that shows the same n
 
 ![Today](images/today.png)
 
-Everything that needs you, in one list, grouped by area (Projects, Home, Money, Calendar, and the private Mail,
-Career, Health and Coach). The chips at the top filter by area.
+At the top, a dark instrument panel reads the whole desk at a glance: how many things need you (by area), which
+agents are working and on which model, where your pull requests are in the pipeline and how many merged today, agent
+runs over the last two weeks, and this week's run limits. Beside the list, on a wide screen: who is working now, what
+is next on your calendar, and what merged lately.
+
+Below it, everything that needs you, in one list, grouped by area (Projects, Home, Money, Calendar, and the private
+Mail, Career, Health and Coach). The chips at the top filter by area. A project item starts with the project's mark
+and name.
 
 - **Reviewed, ready to merge:** pull requests that passed review. **Merge** merges one; Merge all merges every green
   one. A pull request GitHub shows red has a warning sign and says why. It only merges with **Merge anyway**, which
@@ -117,6 +123,8 @@ to buy or sell. Settings > Display > Hide amounts of money blurs every amount in
 - **Trends:** agent runs per day for 30 days by model, output tokens per day for 7 days by model, and the CI minutes
   your month is heading for, against GitHub's 2,000 free minutes.
 - **Agent runs, last 7 days:** runs per model against the weekly caps.
+- **Other companies' models:** tokens per day for Gemini, Grok, OpenAI and OpenRouter, with the number of calls and
+  the cost where the provider reports it. Shown once one of them has answered.
 - **GitHub Actions and sign-in:** the Actions minutes this month is heading for, whether Claude Code is still signed
   in (and how to renew it), and when Marshal last checked.
 
@@ -129,3 +137,8 @@ Every switch Marshal has, in one place: General (your name, the plan and report 
 agents may read, how long life data is kept, where money comes from), Connections, Notifications, Calendar and
 reminders, Models and limits, Projects, Sharing, Display and the Activity log (every model call and calendar write,
 with what was read and what it cost, without the text).
+
+The Planner, Mail and Career agents, and Quick jobs under Models and limits, can run on another company's model:
+pick Gemini, Grok, OpenAI or OpenRouter in the model picker, then a model from the list your key can use. Models and
+limits shows which keys are in your Keychain and copies the Terminal command to add one. See
+[Other providers](models-and-costs.md#other-providers).

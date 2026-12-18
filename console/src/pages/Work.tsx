@@ -9,6 +9,7 @@ import { Input, Textarea } from '@/components/ui/textarea';
 import { act, Empty, ExtLink, KindBadge, PageHeader, Row, Section, Table, type Tone } from '@/components/common';
 import { PipelineFlow } from '@/pages/Map';
 import { useInsights } from '@/lib/insights';
+import { ProjectMark } from '@/components/marks';
 
 const KINDS = ['build', 'review', 'design', 'plan', 'ask'];
 const TASK_TONE: Record<string, Tone> = { proposed: 'warn', queued: 'run', started: 'run', done: 'ok', blocked: 'warn', failed: 'bad', skipped: 'neutral' };
@@ -154,7 +155,7 @@ export function WorkPage({ state, refresh }: { state: State; refresh: () => void
         <Button size="sm" onClick={() => setAdding(true)}><Plus /> New task</Button>
       </PageHeader>
       <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1040px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
+        <div className="mx-auto max-w-[1200px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
           <Section title="Today's plan" count={plan?.tasks.length ?? 0}
             action={proposed.length > 0 && (
               <Button size="sm" onClick={() => act(api.post('/api/plan/approve', { nums: 'all' }), `Approved ${proposed.length}`, refresh)}>
@@ -169,6 +170,7 @@ export function WorkPage({ state, refresh }: { state: State; refresh: () => void
                 {plan.tasks.map((t) => (
                   <Row key={t.n} className={cn('flex-wrap py-3 md:flex-nowrap md:py-2', t.status === 'skipped' && 'opacity-55')}>
                     <span className="w-5 text-right text-xs text-muted-foreground tabular-nums">{t.n}</span>
+                    <ProjectMark id={t.project} name={t.name} size={26} className="hidden md:inline-grid" />
                     <div className="min-w-0 flex-1 basis-[calc(100%-2.75rem)] md:basis-auto">
                       <div className="truncate font-medium">{t.title}</div>
                       <div className="truncate text-xs text-muted-foreground">

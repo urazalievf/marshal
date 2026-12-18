@@ -19,7 +19,7 @@ export function JoinPage({ onIn }: { onIn: () => void }) {
   }, [token, onIn]);
   return (
     <div className="grid min-h-dvh place-items-center bg-background px-6">
-      <div className="w-full max-w-sm rounded-xl border bg-card p-6 text-center">
+      <div className="w-full max-w-sm surface p-6 text-center">
         <div className="mx-auto mb-3 grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground"><KeyRound className="size-5" /></div>
         <h1 className="text-[16px] font-semibold">Marshal</h1>
         <p className="mt-2 text-[13px] leading-[1.6] text-muted-foreground">

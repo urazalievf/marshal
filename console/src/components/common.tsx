@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { isHttp } from '@/lib/api';
 import { Badge } from '@/components/ui/badge';
+import { modelColor, modelId, modelLabel } from '@/lib/models';
 
 export type Tone = 'neutral' | 'primary' | 'ok' | 'warn' | 'run' | 'bad';
 
@@ -22,13 +23,21 @@ export function Dot({ tone = 'neutral', pulse = false, className }: { tone?: Ton
 
 export function PageHeader({ title, sub, children }: { title: string; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-background/90 px-4 backdrop-blur md:h-14 md:px-6">
+    <header className="flex h-13 shrink-0 items-center justify-between gap-3 border-b bg-background/80 px-4 backdrop-blur-xl md:h-[60px] md:px-7">
       <div className="flex min-w-0 items-baseline gap-3">
-        <h1 className="text-[16px] font-semibold">{title}</h1>
+        <h1 className="text-[16px] font-semibold tracking-[-0.015em] md:text-[17px]">{title}</h1>
         {sub && <span className="hidden truncate text-[12.5px] text-muted-foreground sm:inline">{sub}</span>}
       </div>
       <div className="scrollbar-thin flex min-w-0 shrink items-center gap-1.5 overflow-x-auto md:gap-2">{children}</div>
     </header>
+  );
+}
+
+// A count beside a heading, as a small chip.
+export function Count({ n, tone }: { n: number; tone?: 'signal' }) {
+  return (
+    <span className={cn('inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1.5 text-[11px] font-semibold tabular-nums',
+      tone === 'signal' && n ? 'bg-signal/15 text-warn' : 'bg-muted text-muted-foreground')}>{n}</span>
   );
 }
 
@@ -40,7 +49,7 @@ export function Section({ title, count, action, children, className }: {
       <div className="mb-2.5 flex min-h-7 items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold">
           {title}
-          {count !== undefined && <span className="text-[12.5px] font-normal text-muted-foreground">{count}</span>}
+          {count !== undefined && <Count n={count} />}
         </h2>
         {action}
       </div>
@@ -51,8 +60,8 @@ export function Section({ title, count, action, children, className }: {
 
 export function Empty({ icon, title, children }: { icon?: React.ReactNode; title: string; children?: React.ReactNode }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl bg-muted/50 px-6 py-9 text-center">
-      {icon && <div className="mb-3 text-muted-foreground/70 [&_svg]:size-5">{icon}</div>}
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-card/50 px-6 py-10 text-center">
+      {icon && <div className="mb-3 grid size-10 place-items-center rounded-full bg-muted text-muted-foreground [&_svg]:size-[18px]">{icon}</div>}
       <p className="font-medium">{title}</p>
       {children && <div className="mt-1 max-w-sm text-xs text-muted-foreground">{children}</div>}
     </div>
@@ -60,7 +69,7 @@ export function Empty({ icon, title, children }: { icon?: React.ReactNode; title
 }
 
 export function Table({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('overflow-hidden rounded-xl border bg-card shadow-[0_1px_2px_rgb(16_24_40/0.04)]', className)}>{children}</div>;
+  return <div className={cn('overflow-hidden surface', className)}>{children}</div>;
 }
 
 export function Row({ children, className, onClick }: { children: React.ReactNode; className?: string; onClick?: () => void }) {
@@ -137,13 +146,13 @@ export function Markdown({ text }: { text: string }) {
   );
 }
 
-const MODEL_TONE: Record<string, Tone> = { fable: 'warn', opus: 'primary', sonnet: 'neutral', haiku: 'neutral', local: 'neutral' };
-
+// The kind of work and the model that does it: a dot in the model's own color, so a row reads at a glance.
 export function KindBadge({ kind, model }: { kind: string; model?: string }) {
   return (
-    <Badge tone={MODEL_TONE[model || ''] || 'neutral'}>
+    <Badge tone="neutral" className="gap-1.5 bg-card" title={modelId(model) || undefined}>
+      {model ? <span className="size-1.5 rounded-full" style={{ background: modelColor(model) }} /> : null}
       {kind}
-      {model ? <span className="opacity-70">· {model[0].toUpperCase() + model.slice(1)}</span> : null}
+      {model ? <span className="font-normal opacity-75">{modelLabel(model)}</span> : null}
     </Badge>
   );
 }

@@ -89,7 +89,7 @@ function ReportCard({ r, state, refresh }: { r: Report; state: State; refresh: (
   const morning = r.kind === 'morning';
   const proposed = morning ? state.plan?.tasks.filter((t) => t.status === 'proposed').length ?? 0 : 0;
   return (
-    <div className="ml-9 overflow-hidden rounded-lg border bg-card">
+    <div className="ml-9 overflow-hidden surface">
       <div className="flex items-center gap-2 border-b bg-muted/40 px-3.5 py-2 text-xs">
         {morning ? <Sun className="size-3.5 text-warn" /> : <Moon className="size-3.5 text-primary" />}
         <span className="font-medium">{morning ? 'Morning plan' : 'Evening report'}</span>

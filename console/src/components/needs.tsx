@@ -6,6 +6,7 @@ import { canAct, isOwner, useMe } from '@/lib/me';
 import { Button } from '@/components/ui/button';
 import { Tip } from '@/components/ui/tooltip';
 import { act, Dot, Linkify, shortUrl, Tag } from '@/components/common';
+import { ProjectMark } from '@/components/marks';
 
 // What needs him (or whoever he shares Marshal with): one row per thing, answered in one click where it can be.
 
@@ -46,14 +47,21 @@ export function NeedsItem({ w, refresh, tag = true }: { w: Waiting; refresh: () 
   const none = { answer: null, done: null, again: null, drop: null, clean: null };
   const can = mine && (!tidy || isOwner(me)) ? all : none;
   const options = w.options || [];
+  // "Project: what did …": the project leads, as its mark and its name.
+  const lead = w.project ? /^([^:\n]{1,32}): ([\s\S]+)$/.exec(w.text) : null;
   const actions = options.length > 0 || (can.done && !w.batch) || can.again || can.clean;
   return (
     <div className="group px-4 py-3 hover:bg-accent/30 md:py-2.5">
       <div className="flex flex-col gap-2.5 md:flex-row md:items-start md:gap-4">
         <div className="flex min-w-0 flex-1 gap-2.5">
-          <Dot tone={w.urgent ? 'bad' : w.batch ? 'neutral' : 'warn'} className="mt-[7px]" />
+          {lead && w.project ? (
+            <span className="relative mt-px h-fit">
+              <ProjectMark id={w.project} name={lead[1]} />
+              {(w.urgent || !w.batch) && <span className={cn('absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-card', w.urgent ? 'bg-destructive' : 'bg-signal')} />}
+            </span>
+          ) : <Dot tone={w.urgent ? 'bad' : w.batch ? 'neutral' : 'warn'} className="mt-[7px]" />}
           <button onClick={() => setOpen(!open)} aria-expanded={open} className={cn('min-w-0 flex-1 text-left text-[13.5px] leading-[1.5] md:text-[13px]', LIFE.test(w.key) && 'private')}>
-            {w.text}
+            {lead ? <><span className="font-semibold">{lead[1]}</span> {lead[2]}</> : w.text}
           </button>
           {tag && <Tag area={w.area} className="mt-0.5 hidden sm:inline-flex" />}
           {can.drop && (
@@ -65,7 +73,7 @@ export function NeedsItem({ w, refresh, tag = true }: { w: Waiting; refresh: () 
           )}
         </div>
         {actions && (
-          <div className="flex flex-wrap gap-1.5 pl-[18px] md:max-w-[48%] md:shrink-0 md:justify-end md:pl-0">
+          <div className={cn('flex flex-wrap gap-1.5 md:max-w-[48%] md:shrink-0 md:justify-end md:pl-0', lead ? 'pl-8' : 'pl-[18px]')}>
             {options.map((o, i) => (
               <Button key={o} size="xs" variant={i === w.recommend ? 'default' : 'secondary'} className="h-auto min-h-8 max-w-full py-1 text-left whitespace-normal md:min-h-6 md:py-0.5" onClick={() => can.answer?.(o)}>{o}</Button>
             ))}
@@ -78,7 +86,7 @@ export function NeedsItem({ w, refresh, tag = true }: { w: Waiting; refresh: () 
         )}
       </div>
       {open && (
-        <div className={cn('mt-2 space-y-2 pl-[18px] text-[12.5px] leading-[1.55] text-muted-foreground', LIFE.test(w.key) && 'private')}>
+        <div className={cn('mt-2 space-y-2 text-[12.5px]', lead ? 'pl-8' : 'pl-[18px]', 'leading-[1.55] text-muted-foreground', LIFE.test(w.key) && 'private')}>
           {w.more && <div className="max-h-60 overflow-y-auto break-words whitespace-pre-wrap"><Linkify text={w.more} /></div>}
           {w.url && (
             <a href={w.url} target="_blank" rel="noreferrer" className="flex items-center gap-1 text-[11.5px] hover:text-primary">

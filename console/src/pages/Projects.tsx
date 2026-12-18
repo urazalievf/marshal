@@ -5,6 +5,8 @@ import { Tip } from '@/components/ui/tooltip';
 import { act, Dot, ExtLink, PageHeader, Section } from '@/components/common';
 import { WeekBars, num } from '@/components/charts';
 import { useInsights, type ProjectStat } from '@/lib/insights';
+import { ProjectMark } from '@/components/marks';
+import { cn } from '@/lib/utils';
 
 // Per project over Marshal's reviewed PRs: merged per week (8 weeks), and over 30 days the time to merge, review rounds
 // and where CI passed.
@@ -14,7 +16,7 @@ function Going({ stats }: { stats: ProjectStat[] }) {
   const ci = (c: ProjectStat['ci']) => [c.github && `${c.github} on GitHub`, c.here && `${c.here} here`, c.none && `${c.none} none`].filter(Boolean).join(', ') || 'none';
   return (
     <Section title="How projects are going" count={shown.length}>
-      <div className="scrollbar-thin overflow-x-auto rounded-lg border bg-card">
+      <div className="scrollbar-thin overflow-x-auto surface">
         <table className="w-full min-w-[640px] text-[12.5px]">
           <thead className="border-b bg-muted/40 text-[11px] text-muted-foreground">
             <tr>
@@ -30,7 +32,7 @@ function Going({ stats }: { stats: ProjectStat[] }) {
           <tbody className="divide-y tabular-nums">
             {shown.map((s) => (
               <tr key={s.id}>
-                <td className="px-4 py-2 font-medium">{s.name}</td>
+                <td className="px-4 py-2 font-medium"><span className="flex items-center gap-2.5"><ProjectMark id={s.id} name={s.name} />{s.name}</span></td>
                 <td className="px-2 py-2"><WeekBars values={s.perWeek} /></td>
                 <td className="px-2 py-2 text-right">{s.merged30}</td>
                 <td className="px-2 py-2 text-right" title="Median, from the PR opening to its merge">{num(s.hoursToMerge)}</td>
@@ -69,10 +71,10 @@ export function ProjectsPage({ state, refresh }: { state: State; refresh: () => 
     <>
       <PageHeader title="Projects" sub={`${state.projects.filter((p) => p.active).length} active`} />
       <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1040px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
+        <div className="mx-auto max-w-[1200px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
           {stats && <Going stats={stats} />}
           <Section title="All projects" count={list.length}>
-            <div className="overflow-hidden rounded-lg border bg-card">
+            <div className="overflow-hidden surface">
               <div className="flex h-9 items-center gap-2 border-b bg-muted/40 px-3 text-[11px] font-medium text-muted-foreground md:gap-3 md:px-4">
                 <span className="flex-1">Project</span>
                 <span className="hidden w-[220px] md:inline">Open PRs</span>
@@ -82,9 +84,12 @@ export function ProjectsPage({ state, refresh }: { state: State; refresh: () => 
               </div>
               {list.map((p) => (
                 <div key={p.id} className="flex min-h-12 items-center gap-2 border-b px-3 py-2 last:border-b-0 md:gap-3 md:px-4">
+                  <span className="relative shrink-0">
+                    <ProjectMark id={p.id} name={p.name} size={30} className={cn('rounded-[8px]', !p.active && 'opacity-45 grayscale')} />
+                    <Dot tone={!p.active ? 'neutral' : p.running ? 'run' : 'ok'} pulse={p.running > 0} className="absolute -right-0.5 -bottom-0.5 rounded-full ring-2 ring-card" />
+                  </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <Dot tone={!p.active ? 'neutral' : p.running ? 'run' : 'ok'} pulse={p.running > 0} />
                       <span className="font-medium">{p.name}</span>
                       {p.repoUrl && (
                         <a href={p.repoUrl} target="_blank" rel="noreferrer" className="text-muted-foreground hover:text-foreground" aria-label="Repository">
@@ -93,7 +98,7 @@ export function ProjectsPage({ state, refresh }: { state: State; refresh: () => 
                       )}
                       {p.running > 0 && <span className="text-[11px] text-run">{p.running} running</span>}
                     </div>
-                    <div className="truncate pl-4 text-xs text-muted-foreground">
+                    <div className="truncate text-xs text-muted-foreground">
                       {p.kind === 'vault' ? 'Notes in the vault' : p.lastRun ? `${p.lastRun.kind}: ${p.lastRun.summary}` : 'No runs yet'}
                     </div>
                   </div>

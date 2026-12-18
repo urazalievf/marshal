@@ -216,7 +216,7 @@ const commands = {
     const day = zoneDay();
     if (flags.has('--now')) {
       console.log('The CEO is looking at every project (a minute or two)...');
-      mergePlan(runCeo({ life: await lifeContext() }));
+      mergePlan(await runCeo({ life: await lifeContext() }));
     }
     showPlan(loadPlan(day));
   },

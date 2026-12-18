@@ -185,11 +185,17 @@ export type Life = {
 export type Setting = {
   key: string; section: string; label: string; help: string; type: 'bool' | 'number' | 'time' | 'select' | 'text' | 'list';
   def: unknown; min?: number; max?: number; options?: { value: string; label: string }[];
+  // Also takes another company's model, saved as "<provider>:<model>".
+  providers?: boolean;
 };
 export type AgentConfig = {
   id: string; name: string; job: string; tier: string; times?: string[]; days?: number[]; reads: string[]; tools?: string[];
   instructions?: string; enabled: boolean; changed: boolean; last: Slot | null; running: boolean; runnable: boolean;
+  providers?: boolean;
 };
+// Other companies' models (Settings > Models). No key ever reaches the console: only whether one is in the Keychain.
+export type Provider = { id: string; name: string; connected: boolean; keychain: string; addKey: string; keys: string };
+export type Providers = { providers: Provider[]; okAgents: string[]; cheap: string };
 export type Access = { calendar?: string; reminders?: string; mail?: string; error?: string };
 export type SettingsData = {
   schema: Setting[]; values: Record<string, unknown>; agents: AgentConfig[]; access: Access; helper: boolean;

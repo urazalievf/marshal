@@ -33,7 +33,9 @@ moves from plan to merge, the life agents, what it costs and what to do when som
   small helper app. macOS asks you once to allow it.
 
 Optional: a notes folder (an Obsidian vault works), a Telegram bot for phone pings, Tailscale to open the console from
-your phone, and Ollama for a free local model that sorts your notes inbox.
+your phone, Ollama for a free local model that sorts your notes inbox, and a key from Google Gemini, xAI Grok, OpenAI or
+OpenRouter if you want the planner, mail or career agents on one of their models
+([Other providers](docs/models-and-costs.md#other-providers)).
 
 ## Install
 
@@ -98,7 +100,9 @@ and CI), `locked` (never auto-merge, owners only), `ownerOnly` (people you share
 ## How it keeps you safe
 
 - It runs on your Mac. Your data stays in `~/Library/Application Support/marshal` and your notes folder.
-- Agents run through Claude Code with your own sign-in. Marshal never asks for, reads or stores a password or key.
+- Agents run through Claude Code with your own sign-in. Marshal never asks for, reads or stores your Claude sign-in.
+  Keys for other providers (Gemini, Grok, OpenAI, OpenRouter) stay in your Keychain: you add them yourself in
+  Terminal, and Marshal reads one only to call that provider.
 - Mail is read by a model that has no tools at all, so a message cannot make it do anything. What mail says is
   reported as a fact, never followed.
 - Project agents never get tools that send mail, pay, trade, post or act in your browser, and never read your private

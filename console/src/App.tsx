@@ -85,72 +85,87 @@ const go = (p: string) => (e: React.MouseEvent) => { e.preventDefault(); navigat
 
 function Mark() {
   return (
-    <svg viewBox="0 0 32 32" className="size-7 shrink-0" aria-hidden="true">
-      <rect width="32" height="32" rx="8" className="fill-primary" />
-      <path d="M9 23V9l7 8 7-8v14" className="stroke-primary-foreground" strokeWidth="3" strokeLinecap="round" fill="none" />
+    <svg viewBox="0 0 32 32" className="size-8 shrink-0 drop-shadow-[0_4px_12px_rgb(77_124_214/0.45)]" aria-hidden="true">
+      <defs>
+        <linearGradient id="mark-fill" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#3a63ad" />
+          <stop offset="1" stopColor="#1f3c73" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill="url(#mark-fill)" />
+      <rect x="0.5" y="0.5" width="31" height="31" rx="7.5" fill="none" stroke="rgb(255 255 255 / 0.18)" />
+      <path d="M9 23V9l7 8 7-8v14" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" fill="none" />
     </svg>
   );
 }
 
+// The rail: ink in both looks, so the console has one frame whatever the page.
 function Sidebar({ state, chief, onSearch }: { state: State | null; chief: ChiefData | null; onSearch: () => void }) {
   const path = usePath();
   const counts = useCounts(state);
   const s = chief?.status;
   const me = state?.me ?? null;
   const { tone: chiefTone, label } = chiefState(s);
-  const chiefText = s ? `Chief: ${label.toLowerCase()}` : label;
   const link = ({ path: p, label: text, icon: Icon }: NavItem) => {
     const active = isActive(p, path);
     const n = counts[p];
+    const needs = p === '/' || p === '/life';
     return (
       <a key={p} href={p} onClick={go(p)} aria-current={active ? 'page' : undefined}
-        className={cn('relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors',
-          active ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgb(16_24_40/0.06)] ring-1 ring-border' : 'text-muted-foreground hover:bg-accent/70 hover:text-foreground')}>
-        <Icon className={cn('size-4', active && 'text-primary')} />
+        className={cn('group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors',
+          active ? 'bg-white/[0.09] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'text-ink-muted hover:bg-white/[0.05] hover:text-ink-fg')}>
+        {active && <span className="absolute top-1.5 bottom-1.5 -left-2 w-[3px] rounded-r-full bg-[#8db0f5]" aria-hidden="true" />}
+        <Icon className={cn('size-4 transition-colors', active ? 'text-[#a9c2f7]' : 'text-ink-faint group-hover:text-ink-muted')} />
         <span className="flex-1">{text}</span>
         {p === '/chief' && s ? <Dot tone={chiefTone} pulse={chiefTone === 'warn'} /> : null}
         {n ? (
-          <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[11px] font-medium', p === '/' || p === '/life' ? 'bg-warn/15 text-warn' : 'bg-muted text-muted-foreground')}>{n}</span>
+          <span className={cn('min-w-5 rounded-full px-1.5 text-center text-[11px] leading-[18px] font-semibold tabular-nums',
+            needs ? 'bg-signal text-[#1d1302]' : 'bg-white/10 text-ink-fg')}>{n}</span>
         ) : null}
       </a>
     );
   };
   return (
-    <aside className="hidden w-[232px] shrink-0 flex-col border-r bg-panel md:flex">
-      <div className="flex h-14 items-center gap-2.5 px-4">
+    <aside className="ink hidden w-[236px] shrink-0 flex-col border-r border-black/20 md:flex dark:border-white/[0.06]">
+      <div className="flex h-15 items-center gap-2.5 px-4 pt-1">
         <Mark />
         <div className="min-w-0 leading-tight">
-          <div className="text-[13.5px] font-semibold">Marshal</div>
-          <div className="truncate text-[11.5px] text-muted-foreground">{state?.owner ? `${state.owner}'s work and life` : 'Work and life'}</div>
+          <div className="text-[14px] font-semibold tracking-[-0.01em] text-white">Marshal</div>
+          <div className="truncate text-[11.5px] text-ink-muted">{state?.owner ? `${state.owner}'s work and life` : 'Work and life'}</div>
         </div>
       </div>
-      <div className="px-2 pb-1">
-        <button onClick={onSearch} className="flex h-8 w-full items-center gap-2 rounded-md border bg-card px-2.5 text-[12.5px] text-muted-foreground hover:text-foreground">
+      <div className="px-3 pt-1 pb-2">
+        <button onClick={onSearch} className="flex h-8 w-full items-center gap-2 rounded-md bg-white/[0.06] px-2.5 text-[12.5px] text-ink-muted ring-1 ring-white/[0.07] transition-colors hover:bg-white/[0.09] hover:text-ink-fg">
           <Search className="size-3.5" /><span className="flex-1 text-left">Go to…</span>
-          <kbd className="rounded border px-1 text-[10.5px]">⌘K</kbd>
+          <kbd className="rounded bg-white/[0.08] px-1.5 text-[10.5px] text-ink-muted">⌘K</kbd>
         </button>
       </div>
-      <nav className="scrollbar-thin flex-1 overflow-y-auto p-2" aria-label="Pages">
+      <nav className="scrollbar-thin flex-1 overflow-y-auto px-3 py-1" aria-label="Pages">
         {NAV.map(({ group, items }) => {
           const shown = items.filter((i) => i.show(me));
           if (!shown.length) return null;
           return (
             <div key={group ?? 'top'} className={cn('space-y-0.5', group && 'mt-5')}>
-              {group && <div className="px-2.5 pb-1 text-[11.5px] font-medium text-muted-foreground/90">{group}</div>}
+              {group && <div className="px-2.5 pb-1.5 text-[11.5px] font-medium text-ink-faint">{group}</div>}
               {shown.map(link)}
             </div>
           );
         })}
       </nav>
-      <div className="space-y-1.5 border-t p-4 text-[11.5px] text-muted-foreground">
-        {state?.paused && <div className="flex items-center gap-2 font-medium text-warn"><Pause className="size-3" />Paused</div>}
-        {isOwner(me) && <div className="flex items-center gap-2"><Dot tone={chiefTone} pulse={chiefTone === 'warn'} />{chiefText}</div>}
+      <div className="m-3 space-y-2 rounded-lg bg-white/[0.04] p-3 text-[11.5px] text-ink-muted ring-1 ring-white/[0.06]">
+        {state?.paused && <div className="flex items-center gap-2 font-medium text-signal"><Pause className="size-3" />Paused</div>}
+        {isOwner(me) && (
+          <div className="flex items-center gap-2">
+            <Dot tone={chiefTone} pulse={chiefTone === 'warn'} />
+            <span className="flex-1 text-ink-fg">{s ? `Chief ${label.toLowerCase()}` : label}</span>
+          </div>
+        )}
         <div>{state?.checkedAt ? `Checked ${state.checkedAt}` : 'Not checked yet'}</div>
-        {state?.problems.length ? <div className="text-destructive">{state.problems.length} problem{state.problems.length === 1 ? '' : 's'} on the last check</div> : null}
+        {state?.problems.length ? <div className="text-[#ff8f86]">{state.problems.length} problem{state.problems.length === 1 ? '' : 's'} on the last check</div> : null}
         {me && !me.here && (
           <div className="flex items-center gap-2 pt-1">
             <span className="flex-1 truncate">Signed in as {me.name}</span>
-            <button aria-label="Sign out" title="Sign out of this device" className="rounded p-0.5 hover:bg-accent hover:text-foreground"
+            <button aria-label="Sign out" title="Sign out of this device" className="rounded p-0.5 hover:bg-white/10 hover:text-white"
               onClick={() => act(api.post('/api/signout'), undefined, () => window.location.assign('/'))}><LogOut className="size-3.5" /></button>
           </div>
         )}

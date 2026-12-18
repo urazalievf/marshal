@@ -6,13 +6,8 @@ import { dayLabel, type DayRow, type Point } from '@/lib/insights';
 // Charts drawn by hand in SVG: stacked day bars, lines, and the evening score strip. Every chart has a legend when it
 // has two or more series, a hover readout, and a table view with the same numbers.
 
-export type Series = { key: string; label: string; color: string };
-export const MODEL_SERIES: Series[] = [
-  { key: 'opus', label: 'Opus', color: 'var(--series-1)' }, { key: 'fable', label: 'Fable', color: 'var(--series-2)' },
-  { key: 'sonnet', label: 'Sonnet', color: 'var(--series-3)' }, { key: 'haiku', label: 'Haiku', color: 'var(--series-4)' },
-  { key: 'local', label: 'Local', color: 'var(--series-5)' },
-];
-export const modelColor = (m?: string | null) => MODEL_SERIES.find((s) => s.key === m)?.color || 'var(--muted-foreground)';
+export { MODEL_SERIES, modelColor, type Series } from '@/lib/models';
+import type { Series } from '@/lib/models';
 
 export const num = (n: number | null | undefined, digits = 1) =>
   n == null ? 'none' : Math.abs(n) >= 10_000 ? `${Math.round(n / 1000).toLocaleString('en-US')}K` : n.toLocaleString('en-US', { maximumFractionDigits: digits });
@@ -61,7 +56,7 @@ export function ChartCard({ title, sub, series, table, empty, className, childre
 }) {
   const [asTable, setAsTable] = React.useState(false);
   return (
-    <section className={cn('rounded-lg border bg-card', className)}>
+    <section className={cn('surface', className)}>
       <header className="flex flex-wrap items-start gap-x-4 gap-y-1.5 px-4 pt-3">
         <div className="min-w-0 flex-1">
           <h3 className="text-[13px] font-semibold">{title}</h3>

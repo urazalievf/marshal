@@ -40,7 +40,7 @@ const SOURCE = { claude: 'Claude Personal Finance', copilot: 'Copilot Money', cs
 
 function Stat({ label, value, note }: { label: string; value: string; note?: React.ReactNode }) {
   return (
-    <div className="rounded-lg border bg-card px-4 py-3">
+    <div className="surface px-4 py-3">
       <div className="text-[11.5px] text-muted-foreground">{label}</div>
       <div className="amount mt-0.5 text-[22px] font-semibold tracking-tight tabular-nums">{value}</div>
       {note && <div className="mt-0.5 text-[11.5px] text-muted-foreground">{note}</div>}
@@ -61,7 +61,7 @@ function Pace({ spent, last }: { spent: number | null; last: number | null }) {
 function Categories({ list }: { list: MoneySnapshot['month']['categories'] }) {
   const max = Math.max(...list.map((c) => c.spent), 1);
   return (
-    <div className="space-y-2.5 rounded-lg border bg-card px-4 py-3.5">
+    <div className="space-y-2.5 surface px-4 py-3.5">
       {list.map((c) => (
         <div key={c.name} className="grid grid-cols-[140px_1fr_80px] items-center gap-3 text-[12.5px]" title={`${c.name}: ${usd(c.spent)}`}>
           <span className="truncate">{c.name}</span>
@@ -77,7 +77,7 @@ function Categories({ list }: { list: MoneySnapshot['month']['categories'] }) {
 
 function Rows({ rows }: { rows: { key: string; left: React.ReactNode; right: React.ReactNode; sub?: React.ReactNode }[] }) {
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <div className="overflow-hidden surface">
       {rows.map((r) => (
         <div key={r.key} className="flex min-h-10 items-center gap-3 border-b px-4 py-2 text-[12.5px] last:border-b-0">
           <div className="min-w-0 flex-1"><div className="truncate">{r.left}</div>{r.sub && <div className="text-[11.5px] text-muted-foreground">{r.sub}</div>}</div>
@@ -200,7 +200,7 @@ export function MoneyPage() {
 
                 {data.report && (
                   <Section title="This week's money check">
-                    <div className="rounded-lg border bg-card px-4 py-3 text-[12.5px] leading-[1.6]">
+                    <div className="surface px-4 py-3 text-[12.5px] leading-[1.6]">
                       <div className="font-medium">{data.report.headline}</div>
                       <ul className="mt-1 list-disc pl-4 text-muted-foreground">{data.report.lines.map((l) => <li key={l}>{l}</li>)}</ul>
                     </div>

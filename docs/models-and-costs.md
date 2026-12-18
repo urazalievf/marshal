@@ -1,7 +1,8 @@
 # Models and costs
 
 Marshal runs Claude Code with your own sign-in. Every agent run counts toward your own Claude plan's usage limits, or
-is billed to your API account if you switch a model to an API key. Marshal itself is free and stores no key.
+is billed to your API account if you switch a model to an API key. A few agents can also use a model from another
+company (see [Other providers](#other-providers)). Marshal itself is free and stores no key.
 
 ## Which model does what
 
@@ -45,10 +46,46 @@ marshal local on qwen3:8b
 
 `marshal local off` goes back to Haiku. Everything else, mail included, stays on the models above.
 
+## Other providers
+
+Google Gemini, xAI Grok, OpenAI and OpenRouter (which reaches many other models, such as DeepSeek, Mistral and Llama)
+can do the work of the agents that use no tools:
+
+- the Planner, which lines up the day and asks the morning questions,
+- Mail, which sorts new mail,
+- Career, the weekly career look,
+- quick jobs: sorting your notes inbox and short status lines.
+
+Everything else stays on Claude. The coach, Money and Balances read your Google Sheet and Copilot Money through
+Claude's connectors, which only Claude can use. Project runs, reviews and the chief are Claude Code sessions.
+
+**Add a key.** Get one from the provider ([Gemini](https://aistudio.google.com/apikey), [xAI](https://console.x.ai),
+[OpenAI](https://platform.openai.com/api-keys), [OpenRouter](https://openrouter.ai/keys)) and put it in the macOS
+Keychain yourself, in Terminal. There is no key on the line: macOS asks for it and hides what you type.
+
+```
+security add-generic-password -U -a marshal -s marshal-gemini-api -w
+```
+
+The others are `marshal-xai-api`, `marshal-openai-api` and `marshal-openrouter-api`. Settings > Models and limits
+shows which ones are connected, lists the models each key can use, and has the line ready to copy. Then pick the
+model for an agent in Settings > Agents, or for quick jobs in Settings > Models and limits.
+
+**What to know.**
+
+- The text that agent reads goes to that company instead of Anthropic. For Mail, that is your new mail: the sender,
+  subject and, with Mail text on, the message itself. Sign-in codes and password resets are still dropped first, and
+  the model still gets no tools, so a message cannot make it do anything.
+- If the provider does not answer, or answers in the wrong shape, the agent's own Claude model does that job once,
+  and the Activity log shows both. A planner on another model falls back to Opus.
+- Marshal reads the key from the Keychain only to call that provider. It is sent in the request's header and never
+  written to a file, a log or the console.
+- Cost shows only where the provider reports it (OpenRouter does). The Budget page shows each provider's tokens per day.
+
 ## Seeing what you use
 
-The Budget page shows agent runs per day for 30 days by model, output tokens per day for 7 days by model, and runs
-per model against the caps this week. Settings > Activity log lists every model call with what it read and what it
+The Budget page shows agent runs per day for 30 days by model, output tokens per day for 7 days by model, runs
+per model against the caps this week, and, once you use one, tokens per day for each other provider. Settings > Activity log lists every model call with what it read and what it
 cost, without the text.
 
 ## GitHub Actions minutes

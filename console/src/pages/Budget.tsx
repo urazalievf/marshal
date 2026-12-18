@@ -16,6 +16,7 @@ function Trends() {
   const tokens = used(b.tokens);
   const ci = b.ci.filter((p) => p.value != null);
   const ciSeries: Series[] = [{ key: 'value', label: 'Projected minutes', color: 'var(--series-1)' }];
+  const others = b.providers ? used(b.providers.tokens) : [];
   return (
     <Section title="Trends">
       <div className="grid gap-4 lg:grid-cols-2">
@@ -32,6 +33,12 @@ function Trends() {
           empty={ci.length ? null : 'Fills in from today, one point a day.'}>
           <Lines rows={pointsAsRows(b.ci)} series={ciSeries} integer refLine={{ value: b.ciFree, label: 'Free' }} />
         </ChartCard>
+        {others.length > 0 && b.providers && (
+          <ChartCard className="lg:col-span-2" title="Other companies' models" series={others} table={stackTable(b.providers.tokens, others)}
+            sub={`Tokens per day, last 7 days, in thousands. ${others.map((s) => `${s.label}: ${b.providers!.calls[s.key] || 0} calls${b.providers!.cost[s.key] ? `, $${b.providers!.cost[s.key].toFixed(2)}` : ''}`).join('; ')}.`}>
+            <StackedBars rows={b.providers.tokens} series={others} unit="K tokens" />
+          </ChartCard>
+        )}
       </div>
     </Section>
   );
@@ -41,7 +48,7 @@ function Meter({ label, value, max, hint }: { label: string; value: number; max?
   const pct = max ? Math.min(100, Math.round((value / max) * 100)) : 0;
   const tone = pct >= 90 ? 'bg-destructive' : pct >= 70 ? 'bg-warn' : 'bg-primary';
   return (
-    <div className="rounded-lg border bg-card p-4">
+    <div className="surface p-4">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1.5 flex items-baseline gap-1.5">
         <span className="text-2xl font-semibold tracking-tight tabular-nums">{value.toLocaleString()}</span>
@@ -65,7 +72,7 @@ export function BudgetPage({ state }: { state: State }) {
     <>
       <PageHeader title="Budget" sub="Runs, tokens and CI minutes: the trend, this week and this month" />
       <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1040px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
+        <div className="mx-auto max-w-[1200px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
           <Trends />
           <Section title="Agent runs, last 7 days">
             <div className="grid gap-3 sm:grid-cols-3">
@@ -85,12 +92,12 @@ export function BudgetPage({ state }: { state: State }) {
             <div className="grid gap-3 sm:grid-cols-3">
               <Meter label="CI minutes projected this month" value={b.ci?.projected ?? 0} max={1500}
                 hint={b.ci?.over75 ? 'Past 75%: autopilot and fixes are paused.' : 'Private repos share 2,000 free minutes, then the $35 budget.'} />
-              <div className="rounded-lg border bg-card p-4">
+              <div className="surface p-4">
                 <div className="text-xs text-muted-foreground">Claude Code sign-in</div>
                 <div className="mt-1.5 text-[15px] font-semibold">{b.loginExpires ? `Expires ${b.loginExpires}` : 'Unknown'}</div>
                 <div className="mt-2 text-xs text-muted-foreground">Renew in Terminal: claude, then /login.</div>
               </div>
-              <div className="rounded-lg border bg-card p-4">
+              <div className="surface p-4">
                 <div className="text-xs text-muted-foreground">Last check</div>
                 <div className="mt-1.5 text-[15px] font-semibold">{state.checkedAt || 'Not yet'}</div>
                 <div className="mt-2 text-xs text-muted-foreground">{state.problems.length ? state.problems.join(' · ') : 'No problems.'}</div>

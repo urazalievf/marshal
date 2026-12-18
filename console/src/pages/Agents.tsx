@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { act, Dot, Empty, ExtLink, KindBadge, PageHeader, prLabel, Row, Section, Table, type Tone } from '@/components/common';
+import { ProjectMark } from '@/components/marks';
 
 const STATUS: Record<string, { tone: Tone; label: string }> = {
   done: { tone: 'ok', label: 'Done' }, blocked: { tone: 'warn', label: 'Blocked' }, failed: { tone: 'bad', label: 'Failed' },
@@ -88,7 +89,7 @@ export function AgentsPage({ state, refresh }: { state: State; refresh: () => vo
     <>
       <PageHeader title="Agents" sub={`${running.length} running${state.budget ? ` · up to ${state.budget.maxParallel} at once` : ''}`} />
       <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1040px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
+        <div className="mx-auto max-w-[1200px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
           <Section title="Running" count={running.length}>
             {running.length === 0 ? (
               <Empty title="No agents running" icon={<Bot />}>Approve today's plan or tell the chief what to do.</Empty>
@@ -97,7 +98,8 @@ export function AgentsPage({ state, refresh }: { state: State; refresh: () => vo
                 {running.map((a) => (
                   <Row key={a.id} onClick={() => setSel({ kind: 'running', a })}>
                     <Dot tone={a.stuck ? 'warn' : 'run'} pulse={!a.stuck} />
-                    <span className="w-24 shrink-0 truncate font-medium md:w-28">{name(a.project)}</span>
+                    <ProjectMark id={a.project} name={name(a.project)} />
+                    <span className="w-24 shrink-0 truncate font-medium md:w-32">{name(a.project)}</span>
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">{a.instruction}</span>
                     <span className="hidden sm:contents"><KindBadge kind={KIND_LABEL[a.kind] || a.kind} model={a.model} /></span>
                     <span className="w-16 text-right text-xs text-muted-foreground tabular-nums">{mins(a.minutes)}</span>
@@ -116,7 +118,8 @@ export function AgentsPage({ state, refresh }: { state: State; refresh: () => vo
                   return (
                     <Row key={a.id} onClick={() => setSel({ kind: 'recent', a })} className={a.acked ? 'opacity-60' : ''}>
                       <Dot tone={st.tone} />
-                      <span className="w-24 shrink-0 truncate font-medium md:w-28">{name(a.project)}</span>
+                      <ProjectMark id={a.project} name={name(a.project)} />
+                      <span className="w-24 shrink-0 truncate font-medium md:w-32">{name(a.project)}</span>
                       <span className="min-w-0 flex-1 truncate text-muted-foreground">{a.summary}</span>
                       {a.prUrl && <ExtLink href={a.prUrl} className="hidden shrink-0 text-xs text-muted-foreground lg:inline">{prLabel(a.prUrl)}</ExtLink>}
                       <span className="hidden sm:contents"><KindBadge kind={KIND_LABEL[a.kind] || a.kind} model={a.model} /></span>

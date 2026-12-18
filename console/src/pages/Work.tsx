@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, ChevronRight, GitPullRequest, Pencil, Plus, RefreshCw, SkipForward } from 'lucide-react';
+import { Check, ChevronRight, Compass, GitPullRequest, ListChecks, Pencil, Plus, RefreshCw, SkipForward } from 'lucide-react';
 import { api, type PlanTask, type Pipeline, type State } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,9 @@ import { Badge } from '@/components/ui/badge';
 import { Modal } from '@/components/ui/sheet';
 import { Input, Textarea } from '@/components/ui/textarea';
 import { act, Empty, ExtLink, KindBadge, PageHeader, Row, Section, Table, type Tone } from '@/components/common';
+import { PageTabs, TabPages, useTab, type TabDef } from '@/components/tabs';
+import { isOwner, useMe } from '@/lib/me';
+import { Priorities } from '@/pages/Priorities';
 import { PipelineFlow } from '@/pages/Map';
 import { useInsights } from '@/lib/insights';
 import { ProjectMark } from '@/components/marks';
@@ -137,6 +140,7 @@ const autoNames = (state: State) => {
 };
 
 export function WorkPage({ state, refresh }: { state: State; refresh: () => void }) {
+  const me = useMe();
   const [editing, setEditing] = React.useState<PlanTask | null>(null);
   const [adding, setAdding] = React.useState(false);
   const plan = state.plan;
@@ -145,6 +149,13 @@ export function WorkPage({ state, refresh }: { state: State; refresh: () => void
   const active = state.pipelines.filter((e) => e.stage !== 'merged');
   const merged = state.pipelines.filter((e) => e.stage === 'merged').slice(0, 10);
   const flow = useInsights().data?.flow;
+  const needs = active.filter((e) => e.stage === 'needs' || e.stage === 'waiting').length;
+  const tabs: TabDef[] = [
+    { id: 'plan', label: 'Plan', icon: ListChecks, count: proposed.length || undefined, signal: proposed.length > 0 },
+    { id: 'prs', label: 'Pull requests', icon: GitPullRequest, count: active.length || undefined, signal: needs > 0 },
+    ...(isOwner(me) ? [{ id: 'priorities', label: 'Priorities', icon: Compass }] : []),
+  ];
+  const tab = useTab('/work', tabs);
   return (
     <>
       <PageHeader title="Work" sub={plan ? `Plan for ${plan.day}` : 'No plan yet today'}>
@@ -154,9 +165,10 @@ export function WorkPage({ state, refresh }: { state: State; refresh: () => void
         </Button>
         <Button size="sm" onClick={() => setAdding(true)}><Plus /> New task</Button>
       </PageHeader>
-      <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1200px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
-          <Section title="Today's plan" count={plan?.tasks.length ?? 0}
+      <PageTabs base="/work" tabs={tabs} active={tab} title="Work" />
+      <TabPages active={tab} pages={{
+        plan: () => (
+          <Section title="Today's plan" count={plan?.tasks.length ?? 0} className="mb-0"
             action={proposed.length > 0 && (
               <Button size="sm" onClick={() => act(api.post('/api/plan/approve', { nums: 'all' }), `Approved ${proposed.length}`, refresh)}>
                 <Check /> Approve all {proposed.length}
@@ -168,53 +180,61 @@ export function WorkPage({ state, refresh }: { state: State; refresh: () => void
             ) : (
               <Table>
                 {plan.tasks.map((t) => (
-                  <Row key={t.n} className={cn('flex-wrap py-3 md:flex-nowrap md:py-2', t.status === 'skipped' && 'opacity-55')}>
-                    <span className="w-5 text-right text-xs text-muted-foreground tabular-nums">{t.n}</span>
+                  // One grid from md up, so the kind, issue, status and buttons sit in the same column on every row.
+                  <div key={t.n} className={cn('grid min-h-11 grid-cols-[20px_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-b px-4 py-3 last:border-b-0',
+                    'md:grid-cols-[20px_26px_minmax(0,1fr)_128px_40px_104px_148px] md:py-2', t.status === 'skipped' && 'opacity-55')}>
+                    <span className="text-right text-xs text-muted-foreground tabular-nums">{t.n}</span>
                     <ProjectMark id={t.project} name={t.name} size={26} className="hidden md:inline-grid" />
-                    <div className="min-w-0 flex-1 basis-[calc(100%-2.75rem)] md:basis-auto">
+                    <div className="min-w-0">
                       <div className="truncate font-medium">{t.title}</div>
                       <div className="truncate text-xs text-muted-foreground">
                         {t.name}{t.why ? ` · ${t.why}` : ''}{t.error ? ` · ${t.error}` : ''}
                       </div>
                     </div>
-                    <span className="w-5 md:hidden" />
-                    <KindBadge kind={t.kind} model={MODEL_FOR[t.kind]} />
-                    {t.issueUrl && <ExtLink href={t.issueUrl} className="text-xs text-muted-foreground">issue</ExtLink>}
-                    <Badge tone={TASK_TONE[t.status] || 'neutral'} className="justify-center md:w-[104px]">{TASK_LABEL[t.status] || t.status}</Badge>
-                    <div className="ml-auto flex justify-end gap-1 md:ml-0 md:w-[148px]">
-                      {t.status === 'proposed' && (
-                        <>
-                          <Button size="xs" onClick={() => act(api.post('/api/plan/approve', { nums: [t.n] }), `Approved ${t.n}`, refresh)}>Approve</Button>
-                          <Button size="icon-sm" variant="ghost" aria-label="Edit" onClick={() => setEditing(t)}><Pencil /></Button>
-                          <Button size="icon-sm" variant="ghost" aria-label="Skip" onClick={() => act(api.post('/api/plan/skip', { nums: [t.n] }), `Skipped ${t.n}`, refresh)}><SkipForward /></Button>
-                        </>
-                      )}
+                    <div className="col-start-2 flex flex-wrap items-center gap-2 md:contents">
+                      <span className="flex"><KindBadge kind={t.kind} model={MODEL_FOR[t.kind]} /></span>
+                      <span className={cn('text-xs', !t.issueUrl && 'hidden md:block')}>{t.issueUrl && <ExtLink href={t.issueUrl} className="text-muted-foreground">issue</ExtLink>}</span>
+                      <Badge tone={TASK_TONE[t.status] || 'neutral'} className="justify-center md:w-full">{TASK_LABEL[t.status] || t.status}</Badge>
+                      <div className="ml-auto flex justify-end gap-1 md:ml-0">
+                        {t.status === 'proposed' && (
+                          <>
+                            <Button size="xs" onClick={() => act(api.post('/api/plan/approve', { nums: [t.n] }), `Approved ${t.n}`, refresh)}>Approve</Button>
+                            <Button size="icon-sm" variant="ghost" aria-label="Edit" onClick={() => setEditing(t)}><Pencil /></Button>
+                            <Button size="icon-sm" variant="ghost" aria-label="Skip" onClick={() => act(api.post('/api/plan/skip', { nums: [t.n] }), `Skipped ${t.n}`, refresh)}><SkipForward /></Button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </Row>
+                  </div>
                 ))}
               </Table>
             )}
           </Section>
-
-          <Section title="Pipeline" count={active.length}>
-            {flow && <PipelineFlow steps={flow} />}
-            <p className="mb-3 text-xs text-muted-foreground">
-              Every PR an agent opens gets a second agent's review, up to two rounds of fixes, then CI. {autoNames(state)}{state.autoMergeOn ? '' : ' Auto-merge is switched off for all projects.'}
-            </p>
-            {active.length === 0 ? (
-              <Empty title="Nothing in review" icon={<GitPullRequest />}>PRs from new agent runs show up here.</Empty>
-            ) : (
-              <Table>{active.map((e) => <PipelineRow key={e.pr} e={e} name={name(e.project)} />)}</Table>
-            )}
-          </Section>
-
-          {merged.length > 0 && (
-            <Section title="Recently merged" count={merged.length}>
-              <Table>{merged.map((e) => <PipelineRow key={e.pr} e={e} name={name(e.project)} />)}</Table>
-            </Section>
-          )}
-        </div>
-      </div>
+        ),
+        prs: () => (
+            <>
+              <Section title="In review" count={active.length}>
+                {flow && <PipelineFlow steps={flow} />}
+                <p className="mb-3 text-xs text-muted-foreground">
+                  Every PR an agent opens gets a second agent's review, up to two rounds of fixes, then CI. {autoNames(state)}{state.autoMergeOn ? '' : ' Auto-merge is switched off for all projects.'}
+                </p>
+                {active.length === 0 ? (
+                  <Empty title="Nothing in review" icon={<GitPullRequest />}>PRs from new agent runs show up here.</Empty>
+                ) : (
+                  <Table>{active.map((e) => <PipelineRow key={e.pr} e={e} name={name(e.project)} />)}</Table>
+                )}
+              </Section>
+              {merged.length > 0 && (
+                <Section title="Recently merged" count={merged.length} className="mb-0">
+                  <Table>{merged.map((e) => <PipelineRow key={e.pr} e={e} name={name(e.project)} />)}</Table>
+                </Section>
+              )}
+            </>
+        ),
+        priorities: () => (
+<Priorities />
+        ),
+      }} />
       {editing && <EditTask task={editing} onClose={() => setEditing(null)} refresh={refresh} />}
       {adding && <NewTask state={state} onClose={() => setAdding(false)} refresh={refresh} />}
     </>

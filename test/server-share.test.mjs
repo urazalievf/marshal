@@ -25,6 +25,8 @@ const deps = {
   state: rec('state', { plan: null, waiting: [] }),
   approve: rec('approve'), skip: rec('skip'), flag: rec('flag'), chief: rec('chief', { messages: [] }), settings: rec('settings', {}),
   merge: rec('merge'), item: rec('item'), invite: rec('invite', { token: 't' }), money: rec('money', {}), life: rec('life', {}),
+  moneyTransactions: rec('moneyTransactions', { list: [], months: [], total: 0 }), moneyTxn: rec('moneyTxn', { ok: true, changed: 1 }), moneyReview: rec('moneyReview', { ok: true, changed: 2 }),
+  moneyBudget: rec('moneyBudget'), moneyRecurring: rec('moneyRecurring'), moneyAccount: rec('moneyAccount'), moneyImport: rec('moneyImport', { ok: true, format: 'YNAB export' }),
   asset: () => null,
 };
 let server;
@@ -118,6 +120,27 @@ test('share: a viewer looks only; someone without the projects area cannot touch
   assert.equal((await req('GET', '/api/runs/x/log', { peer: 'home', cookie: 'tok-home' })).status, 403);
 });
 
+test('share: money is read by those who see it, changed by a manager with it, and refused to a viewer without it', async () => {
+  const as = (cookie) => (m, path, body) => req(m, path, { peer: 'home', cookie, body });
+  const partner = as('tok-partner');
+  const guest = as('tok-guest');
+  const POSTS = [['/api/money/transaction', { id: 't1', category: 'coffee', always: true }, 'moneyTxn'], ['/api/money/review', { ids: 'all' }, 'moneyReview'],
+    ['/api/money/budget', { category: 'groceries', amount: 400 }, 'moneyBudget'], ['/api/money/recurring', { id: 'r1', hidden: true }, 'moneyRecurring'],
+    ['/api/money/account', { id: 'a1', merge: 'a2' }, 'moneyAccount'], ['/api/money/import', { text: 'Date,Payee,Outflow,Inflow\n', name: 'budget.csv' }, 'moneyImport']];
+  calls.length = 0;
+  assert.equal((await guest('GET', '/api/money/transactions?month=2026-12')).status, 403);
+  for (const [path, body] of POSTS) assert.equal((await guest('POST', path, body)).status, 403, path);
+  assert.equal(calls.length, 0);
+  const r = await partner('GET', '/api/money/transactions?month=2026-12&q=coffee&review=1');
+  assert.equal(r.status, 200);
+  assert.deepEqual(calls[0], ['moneyTransactions', { month: '2026-12', q: 'coffee', review: '1' }, PARTNER]);
+  for (const [path, body, fn] of POSTS) {
+    calls.length = 0;
+    assert.equal((await partner('POST', path, body)).status, 200, path);
+    assert.deepEqual(calls[0], [fn, body, PARTNER]);
+  }
+});
+
 test('share: on this Mac he is the owner without signing in', async () => {
   calls.length = 0;
   assert.equal((await req('GET', '/api/chief')).status, 200);
@@ -157,9 +180,10 @@ test('share: the Life page leaves out mail, coach, career and health unless give
     writes: [{ id: 'w', by: 'deadlines' }], reports: { money: { headline: 'ok' }, career: { headline: 'secret' } },
     coach: [{ text: 'x' }], log: [{ day: 'x' }], logDay: '2026-12-17', agenda: [{ title: 'Dentist' }],
     deadlines: [{ id: 'tax', title: 'Tax', area: 'money' }, { id: 'visa', title: 'Visa', area: 'career' }, { id: 'filter', title: 'Furnace filter' }],
-    agents: { mail: {} },
+    agents: { mail: {} }, reminders: [{ id: 'r1', title: 'Call the bank', list: 'Personal' }],
   };
   const w = filterLife(life, PARTNER);
+  assert.deepEqual(w.reminders, [], 'the Reminders app stays the owner\'s');
   assert.deepEqual(w.items.map((i) => i.id), ['d', 'b']);
   assert.deepEqual(w.questions.map((q) => q.id), ['q1', 'q3']);
   assert.deepEqual(Object.keys(w.reports), ['money']);
@@ -307,4 +331,14 @@ test('fix: a 100.x peer counts as Tailscale only when this Mac is on Tailscale',
   assert.equal(P.peerKind('100.101.1.2', { shared: true, tailnet: () => true }), 'tailnet');
   assert.equal(P.onTailnet({ en0: [{ family: 'IPv4', address: '100.70.1.2', internal: false }] }), false, 'a carrier hotspot address is not Tailscale');
   assert.equal(P.onTailnet({ utun4: [{ family: 'IPv4', address: '100.70.1.2', internal: false }] }), true);
+});
+
+test('me: on this Mac with no name set, the console gets no name, not the placeholder the agents use', async () => {
+  const Settings = await import('../lib/settings.mjs');
+  const me = (await req('GET', '/api/me')).json();
+  assert.equal(me.role, 'owner');
+  assert.equal(me.name, '');
+  Settings.set('name', 'Sam Rivera');
+  assert.equal((await req('GET', '/api/me')).json().name, 'Sam Rivera');
+  Settings.set('name', '');
 });

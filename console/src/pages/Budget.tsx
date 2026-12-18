@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import { PageHeader, Section } from '@/components/common';
 import { ChartCard, Lines, MODEL_SERIES, StackedBars, num, pointsAsRows, type Series } from '@/components/charts';
 import { dayLabel, useInsights, type DayRow } from '@/lib/insights';
+import { SUBSCRIPTIONS } from '@/lib/models';
 
 // The models that show up in these days, in their fixed order and colors.
 const used = (rows: DayRow[]) => MODEL_SERIES.filter((s) => rows.some((r) => Number(r[s.key]) > 0));
@@ -35,7 +36,7 @@ function Trends() {
         </ChartCard>
         {others.length > 0 && b.providers && (
           <ChartCard className="lg:col-span-2" title="Other companies' models" series={others} table={stackTable(b.providers.tokens, others)}
-            sub={`Tokens per day, last 7 days, in thousands. ${others.map((s) => `${s.label}: ${b.providers!.calls[s.key] || 0} calls${b.providers!.cost[s.key] ? `, $${b.providers!.cost[s.key].toFixed(2)}` : ''}`).join('; ')}.`}>
+            sub={`Tokens per day, last 7 days, in thousands. ${others.map((s) => `${s.label}: ${b.providers!.calls[s.key] || 0} calls${SUBSCRIPTIONS.has(s.key) ? ' on your plan, no cost' : b.providers!.cost[s.key] ? `, $${b.providers!.cost[s.key].toFixed(2)}` : ''}`).join('; ')}.`}>
             <StackedBars rows={b.providers.tokens} series={others} unit="K tokens" />
           </ChartCard>
         )}

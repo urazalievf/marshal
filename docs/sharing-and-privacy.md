@@ -23,7 +23,7 @@ Each person has a role and a set of areas:
 | Viewer | see their areas, change nothing |
 
 Areas are Projects, Home, Money and Calendar, and the private Mail, Career, Health and Coach. A new person starts with
-the first four. Whatever you give them, some things stay with owners: the chief, Priorities, Budget, Settings,
+the first four. Whatever you give them, some things stay with owners: the chief, the Priorities tab, Budget, Settings,
 Sharing, Marshal's own alerts, and work and merges in projects marked `locked` or `ownerOnly`.
 
 On the Map, people you share with see the Work and On its own branches, never the Life agents. When a
@@ -32,8 +32,8 @@ it proposes next steps to you and waits for your yes.
 
 ## What stays on your Mac
 
-- Marshal's data: `~/Library/Application Support/marshal` (runs, pipelines, life items, money numbers, settings,
-  the people you share with). Never in iCloud or another cloud drive.
+- Marshal's data: `~/Library/Application Support/marshal` (runs, pipelines, life items, money accounts and
+  transactions, settings, the people you share with). Never in iCloud or another cloud drive.
 - Your notes folder: the brief, the inbox and the decisions note (`Projects/Marshal/decisions.md`), where every answer,
   approval and merge is kept with who made it and when. Settings > General > Keep decisions in the vault turns the
   note off.

@@ -1,10 +1,10 @@
 import * as React from 'react';
 import {
-  AlarmClock, Briefcase, CalendarDays, Check, CircleHelp, Clock, Dumbbell, ListTodo, Mail, PenLine, Play, Plus, Receipt, Reply, ShieldAlert,
+  AlarmClock, Briefcase, CalendarDays, Check, ClipboardCheck, History as HistoryIcon, CircleHelp, Clock, Dumbbell, ListChecks, ListTodo, Mail, PenLine, Play, Plus, Receipt, Reply, ShieldAlert,
   Trash2, Undo2, Wallet, X,
 } from 'lucide-react';
 import {
-  api, usePoll, type AgendaEvent, type Deadline, type Life, type LifeItem, type LifeReport, type LogRow, type Question, type State,
+  api, usePoll, type AgendaEvent, type AppleReminder, type Deadline, type Life, type LifeItem, type LifeReport, type LogRow, type Question, type State,
 } from '@/lib/api';
 import { navigate } from '@/lib/router';
 import { cn } from '@/lib/utils';
@@ -16,6 +16,7 @@ import { Modal, Sheet, SheetContent } from '@/components/ui/sheet';
 import { Tip } from '@/components/ui/tooltip';
 import { act, AREA_LABEL, AREA_ORDER, AreaFilter, Empty, Markdown, PageHeader, Section, Tag, type Tone } from '@/components/common';
 import { canAct, canSee, isOwner, useMe } from '@/lib/me';
+import { PageTabs, TabPages, useTab, type TabDef } from '@/components/tabs';
 import { ChartCard, Lines, ScoreStrip, StackedBars, type Series } from '@/components/charts';
 import { dayLabel as shortDay, useInsights, type DayRow } from '@/lib/insights';
 
@@ -314,10 +315,11 @@ function ItemRow({ i, today, onOpen, refresh }: { i: LifeItem; today: string; on
           {i.title}
         </div>
       </div>
-      {i.amount ? <span className="amount shrink-0 text-xs tabular-nums">{money(i.amount)}</span> : null}
-      {due && <Badge tone={due.tone}>{due.text}</Badge>}
-      <Tag area={i.area} />
-      {S && <span className="flex w-[84px] shrink-0 items-center gap-1 text-[11px] text-muted-foreground"><S.icon className="size-3" />{S.label}</span>}
+      {/* Fixed columns from md up, so amounts, due dates, areas and sources line up row to row. */}
+      <span className={cn('amount shrink-0 text-xs tabular-nums md:w-[76px] md:text-right', !i.amount && 'hidden md:block')}>{i.amount ? money(i.amount) : ''}</span>
+      <span className={cn('shrink-0 justify-end md:flex md:w-[132px]', due ? 'flex' : 'hidden')}>{due && <Badge tone={due.tone} className="max-w-full truncate">{due.text}</Badge>}</span>
+      <span className="hidden w-[76px] shrink-0 md:flex"><Tag area={i.area} /></span>
+      <span className="hidden w-[84px] shrink-0 items-center gap-1 text-[11px] text-muted-foreground md:flex">{S && <><S.icon className="size-3" />{S.label}</>}</span>
     </div>
   );
 }
@@ -528,6 +530,81 @@ function DeadlineEditor({ open, onClose, list, refresh }: { open: boolean; onClo
   );
 }
 
+// ---------- reminders ----------
+
+const ymdOf = (iso: string) => { const d = new Date(iso); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+// The Reminders app's priority: 1 to 4 high, 5 medium, 6 to 9 low, 0 none.
+const priorityOf = (p: number) => (p >= 1 && p <= 4 ? 'High' : p === 5 ? 'Medium' : p >= 6 ? 'Low' : '');
+const rank = (p: number) => (p >= 1 ? p : 10);
+
+function ReminderRow({ r, today, onDone }: { r: AppleReminder; today: string; onDone: () => void }) {
+  const due = r.due ? dueLabel(ymdOf(r.due), today) : null;
+  const pr = priorityOf(r.priority);
+  return (
+    <div className="flex min-h-11 items-center gap-3 border-b px-4 py-2 last:border-b-0">
+      <Tip label="Done">
+        <button aria-label={`Mark done: ${r.title}`} onClick={onDone}
+          className="grid size-[18px] shrink-0 place-items-center rounded-full border border-input text-transparent hover:border-ok hover:bg-ok/15 hover:text-ok">
+          <Check className="size-3" />
+        </button>
+      </Tip>
+      <span className="private min-w-0 flex-1 truncate">{r.title}</span>
+      {/* Fixed columns from md up, so priorities and due dates line up row to row. */}
+      <span className={cn('shrink-0 md:flex md:w-[70px] md:justify-end', pr ? 'flex' : 'hidden')}>{pr && <Badge tone={pr === 'High' ? 'warn' : 'neutral'}>{pr}</Badge>}</span>
+      <span className={cn('shrink-0 justify-end md:flex md:w-[150px]', due ? 'flex' : 'hidden')}>
+        {due && <Badge tone={due.tone} className="max-w-full truncate">{due.text}{r.timed && r.due ? `, ${time(r.due)}` : ''}</Badge>}
+      </span>
+    </div>
+  );
+}
+
+// The open reminders from the Reminders app, by list. Ticking one marks it done there; Undo opens it again.
+function Reminders({ life, refresh }: { life: Life; refresh: () => void }) {
+  const [ticked, setTicked] = React.useState<AppleReminder[]>([]);
+  if (!life.remindersOn) {
+    return (
+      <Empty icon={<ListChecks />} title="Reminders is off">
+        Turn on Reminders in Settings, under Privacy and data, and your open reminders show here by list.
+        <div className="mt-3"><Button size="sm" variant="secondary" onClick={() => navigate('/settings/privacy')}>Open Settings</Button></div>
+      </Empty>
+    );
+  }
+  const gone = new Set(ticked.map((r) => r.id));
+  const open = (life.reminders ?? []).filter((r) => !gone.has(r.id));
+  const set = async (r: AppleReminder, completed: boolean) => {
+    const ok = await act(api.post('/api/life/reminder', { id: r.id, completed }), completed ? 'Done in Reminders' : 'Open again');
+    if (ok) setTicked((t) => (completed ? [r, ...t] : t.filter((x) => x.id !== r.id)));
+    refresh();
+  };
+  const order = (a: AppleReminder, b: AppleReminder) => (a.due || '9999').localeCompare(b.due || '9999') || rank(a.priority) - rank(b.priority) || a.title.localeCompare(b.title);
+  const lists = [...new Set(open.map((r) => r.list))].sort((a, b) => a.localeCompare(b));
+  return (
+    <>
+      {open.length === 0 && <Empty icon={<Check />} title="No open reminders">What you add in the Reminders app, and what Marshal adds for you, shows here.</Empty>}
+      {lists.map((name) => {
+        const xs = open.filter((r) => r.list === name).sort(order);
+        return (
+          <Section key={name} title={name} count={xs.length}>
+            <div className="overflow-hidden surface">{xs.map((r) => <ReminderRow key={r.id} r={r} today={life.today} onDone={() => set(r, true)} />)}</div>
+          </Section>
+        );
+      })}
+      {ticked.length > 0 && (
+        <Section title="Done just now" count={ticked.length}>
+          <div className="overflow-hidden surface opacity-75">
+            {ticked.map((r) => (
+              <div key={r.id} className="flex min-h-9 items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0">
+                <span className="private min-w-0 flex-1 truncate line-through">{r.title}</span>
+                <Button size="xs" variant="ghost" onClick={() => set(r, false)}><Undo2 /> Undo</Button>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+    </>
+  );
+}
+
 // ---------- page ----------
 
 export function LifePage({ state, refresh: refreshState }: { state: State; refresh: () => void }) {
@@ -539,21 +616,33 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
   const me = useMe();
   const evenings = useInsights().data?.life;
   const refresh = () => { reload(); refreshState(); };
+  const today = life?.today ?? '';
+  const asksAll = life?.questions.filter((q) => !q.answer) ?? [];
+  const allOpen = life?.items.filter((i) => i.status === 'open' && !(i.snooze && i.snooze > today)) ?? [];
+  const soonAll = allOpen.filter((i) => i.due && i.due <= addDays(today, 2));
+  const tabs: TabDef[] = [
+    { id: 'tasks', label: 'Tasks', icon: ListTodo, count: asksAll.length + soonAll.length || undefined, signal: asksAll.length > 0 },
+    ...(isOwner(me) ? [{ id: 'reminders', label: 'Reminders', icon: ListChecks, count: life?.reminders?.length || undefined }] : []),
+    { id: 'calendar', label: canSee(me, 'calendar') ? 'Calendar' : 'Deadlines', icon: CalendarDays },
+    ...(canSee(me, 'coach') ? [{ id: 'coach', label: 'Coach', icon: Dumbbell }] : []),
+    ...(canSee(me, 'money') || canSee(me, 'career') ? [{ id: 'checks', label: 'Weekly checks', icon: ClipboardCheck }] : []),
+    { id: 'history', label: 'History', icon: HistoryIcon },
+  ];
+  const tab = useTab('/life', tabs);
   if (!life) return (<><PageHeader title="Life" /><div className="grid flex-1 place-items-center text-muted-foreground">{error ? `Cannot load: ${error}` : 'Loading…'}</div></>);
 
-  const today = life.today;
   const shown = (a: string) => !area || area === a;
-  const allOpen = life.items.filter((i) => i.status === 'open' && !(i.snooze && i.snooze > today));
   const counts: Record<string, number> = {};
-  for (const x of [...allOpen.map((i) => i.area), ...life.questions.filter((q) => !q.answer).map((q) => q.tag)]) counts[x] = (counts[x] || 0) + 1;
+  for (const x of [...allOpen.map((i) => i.area), ...asksAll.map((q) => q.tag)]) counts[x] = (counts[x] || 0) + 1;
   const open = allOpen.filter((i) => shown(i.area)).sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
   const soon = open.filter((i) => i.due && i.due <= addDays(today, 2));
   const later = open.filter((i) => !soon.includes(i));
   const hidden = life.items.filter((i) => i.status === 'open' && i.snooze && i.snooze > today);
   const done = life.items.filter((i) => i.status !== 'open').slice(0, 30);
-  const asks = life.questions.filter((q) => !q.answer && shown(q.tag));
-  const decided = life.questions.filter((q) => q.answer).slice(0, 8);
-  const writes = life.writes.filter((w) => !w.undone).slice(0, 8);
+  const asks = asksAll.filter((q) => shown(q.tag));
+  const decided = life.questions.filter((q) => q.answer).slice(0, 20);
+  const writes = life.writes.filter((w) => !w.undone).slice(0, 12);
+  const decisions = life.decisions.filter((d) => shown(d.area));
   const mail = life.agents.mail;
   const table = (list: LifeItem[]) => (
     <div className="overflow-hidden surface">
@@ -562,128 +651,133 @@ export function LifePage({ state, refresh: refreshState }: { state: State; refre
   );
   const upcoming = life.deadlines.map((d) => ({ d, when: d.monthly ? `Day ${d.monthly} of ${d.months?.length ? d.months.map((m) => MONTHS[m - 1]).join(', ') : 'every month'}` : d.date ? dayLabel(d.date) : '' }))
     .sort((a, b) => (a.d.date || '0').localeCompare(b.d.date || '0'));
+  const filter = <div className="mb-5"><AreaFilter counts={counts} value={area} onChange={setArea} /></div>;
 
   return (
     <>
-      <PageHeader title="Life" sub={`${dayLabel(today)} · ${open.length} open${soon.length ? `, ${soon.length} due soon` : ''}${asks.length ? ` · ${asks.length} to decide` : ''}`}>
+      <PageHeader title="Life" sub={`${dayLabel(today)} · ${allOpen.length} open${soonAll.length ? `, ${soonAll.length} due soon` : ''}${asksAll.length ? ` · ${asksAll.length} to decide` : ''}`}>
         {state.paused && <Badge tone="warn">Paused</Badge>}
         {isOwner(me) && mail?.last && <span className="hidden text-[11px] whitespace-nowrap text-muted-foreground lg:inline">Mail checked {stamp(mail.last.at)}{mail.last.ok ? '' : ' (failed)'}</span>}
         {isOwner(me) && <RunButton id="mail" running={mail?.running} refresh={refresh} label="Check mail" />}
         {isOwner(me) && <Button size="sm" variant="secondary" onClick={() => navigate('/settings/agents')}>Agents</Button>}
       </PageHeader>
-      <div className="scrollbar-thin flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[1200px] px-4 pt-5 pb-10 md:px-8 md:pt-7">
-          <div className="mb-5"><AreaFilter counts={counts} value={area} onChange={setArea} /></div>
-          {asks.length > 0 && (
-            <Section title="Decide" count={asks.length}>
-              <div className="space-y-2.5">{asks.map((q) => <QuestionCard key={q.id} q={q} refresh={refresh} />)}</div>
-            </Section>
-          )}
-
-          {!area && (canSee(me, 'calendar') || canSee(me, 'coach')) && (
-            <div className={cn('mb-8 grid gap-4', canSee(me, 'calendar') && canSee(me, 'coach') && 'md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]')}>
-              {canSee(me, 'calendar') && (
-                <div>
-                  <h2 className="mb-2.5 text-[14px] font-semibold">Calendar</h2>
-                  <Agenda events={life.agenda} today={today} />
-                </div>
+      <PageTabs base="/life" tabs={tabs} active={tab} title="Life" />
+      <TabPages active={tab} pages={{
+        tasks: () => (
+            <>
+              {filter}
+              {asks.length > 0 && (
+                <Section title="Decide" count={asks.length}>
+                  <div className="space-y-2.5">{asks.map((q) => <QuestionCard key={q.id} q={q} refresh={refresh} />)}</div>
+                </Section>
               )}
-              {canSee(me, 'coach') && (
-                <div className="flex flex-col">
-                  <h2 className="mb-2.5 text-[14px] font-semibold">Coach</h2>
-                  <Coach life={life} refresh={refresh} />
+              <Section title="Due soon" count={soon.length}>
+                {soon.length ? table(soon) : <div className="rounded-lg border border-dashed px-4 py-5 text-center text-xs text-muted-foreground">Nothing due in the next two days.</div>}
+              </Section>
+              <Section title="Open" count={later.length} className="mb-0" action={(hidden.length > 0 || done.length > 0) && (
+                <Button size="xs" variant="ghost" onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide' : 'Show'} hidden and finished ({hidden.length + done.length})</Button>
+              )}>
+                {later.length ? table(later) : (
+                  <Empty icon={<Check />} title="Nothing else is open">Bills, deadlines, appointments and people waiting on you land here from mail, your deadlines and the weekly checks.</Empty>
+                )}
+                {showDone && (hidden.length > 0 || done.length > 0) && (
+                  <div className="mt-3 overflow-hidden surface opacity-75">
+                    {[...hidden, ...done].map((i) => (
+                      <div key={i.id} onClick={() => setOpenId(i.id)} className="flex min-h-9 cursor-pointer items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0 hover:bg-accent/50">
+                        <span className={cn('min-w-0 flex-1 truncate', i.status !== 'open' && 'line-through', isPrivate(i) && 'private')}>{i.title}</span>
+                        <span className="shrink-0 text-muted-foreground capitalize">{i.status === 'open' ? `hidden until ${dayLabel(i.snooze!)}` : i.status}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Section>
+            </>
+        ),
+        reminders: () => <Reminders life={life} refresh={refresh} />,
+        calendar: () => (
+            <>
+              <div className={cn('grid gap-x-6', canSee(me, 'calendar') && 'md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]')}>
+                {canSee(me, 'calendar') && (
+                  <Section title="Today and tomorrow" count={life.agenda.length}>
+                    <Agenda events={life.agenda} today={today} />
+                  </Section>
+                )}
+                <Section title="Deadlines" count={life.deadlines.length} action={me?.role !== 'viewer' && <Button size="xs" variant="ghost" onClick={() => setEditing(true)}><PenLine /> Edit</Button>}>
+                  <div className="overflow-hidden surface">
+                    {upcoming.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">No deadlines yet. Add tax dates, renewals and home tasks.</div>}
+                    {upcoming.map(({ d, when }, n) => (
+                      <div key={d.id || n} className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b px-4 py-1.5 text-[12.5px] last:border-b-0 sm:grid-cols-[minmax(0,1fr)_84px_150px]">
+                        <span className="truncate">{d.title}</span>
+                        <span className="hidden sm:block"><Tag area={d.area || 'home'} /></span>
+                        <span className="truncate text-right text-muted-foreground tabular-nums">{when}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              </div>
+              <Section title="Added by Marshal" count={writes.length} className="mb-0">
+                <div className="overflow-hidden surface">
+                  {writes.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">Reminders and events Marshal adds show here, each with an undo.</div>}
+                  {writes.map((w) => (
+                    <div key={w.id} className="grid min-h-10 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 border-b px-4 py-1.5 text-[12.5px] last:border-b-0 sm:grid-cols-[minmax(0,1fr)_170px_80px]">
+                      <span className="truncate"><span className="text-muted-foreground capitalize">{w.cmd}:</span> <span className="private">{w.title}</span></span>
+                      <span className="hidden text-muted-foreground tabular-nums sm:block">{stamp(w.at)}</span>
+                      <span className="flex justify-end"><Button size="xs" variant="ghost" onClick={() => act(api.post('/api/life/undo', { id: w.id }), 'Undone', refresh)}><Undo2 /> Undo</Button></span>
+                    </div>
+                  ))}
                 </div>
+              </Section>
+            </>
+        ),
+        coach: () => (
+            <>
+              <Section title="Latest from the coach"><Coach life={life} refresh={refresh} /></Section>
+              {evenings && <Evenings rows={evenings} />}
+            </>
+        ),
+        checks: () => (
+            <Section title="This week" className="mb-0">
+              <div className="grid gap-4 md:grid-cols-2">
+                {canSee(me, 'money') && <ReportCard id="money" title="Money" icon={Wallet} r={life.reports.money} life={life} refresh={refresh} />}
+                {canSee(me, 'career') && <ReportCard id="career" title="Career" icon={Briefcase} r={life.reports.career} life={life} refresh={refresh} />}
+              </div>
+              <p className="mt-2 text-[11px] text-muted-foreground">Money reports facts from your accounts. It never trades and never says what to buy or sell. Career is not legal advice.</p>
+            </Section>
+        ),
+        history: () => (
+            <>
+              {filter}
+              {life.decisions.length > 0 ? (
+                <Section title="Decisions" count={decisions.length} className="mb-0" action={<span className="hidden text-[11px] text-muted-foreground sm:inline">Also in your vault: Projects/Marshal/decisions.md</span>}>
+                  <div className="overflow-hidden surface">
+                    {decisions.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">No decisions in this area yet.</div>}
+                    {decisions.map((d, n) => (
+                      <div key={`${d.at}${n}`} className="grid grid-cols-[minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b px-4 py-2.5 text-[12.5px] last:border-b-0 md:grid-cols-[130px_76px_minmax(0,1fr)_minmax(0,0.7fr)_110px] md:items-baseline">
+                        <span className="text-muted-foreground tabular-nums">{stamp(d.at)}</span>
+                        <span className="hidden md:block"><Tag area={d.area} /></span>
+                        <span className="private text-muted-foreground">{d.project ? `${d.project}: ` : ''}{d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="hover:underline">{d.what}</a> : d.what}</span>
+                        <span className="private font-medium">{d.choice}</span>
+                        <span className="hidden truncate text-right text-muted-foreground md:block">{d.by}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              ) : decided.length > 0 ? (
+                <Section title="Decided" count={decided.length} className="mb-0">
+                  <div className="overflow-hidden surface">
+                    {decided.map((q) => (
+                      <div key={q.id} className="private grid gap-x-4 gap-y-0.5 border-b px-4 py-2.5 text-[12.5px] last:border-b-0 md:grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] md:items-baseline">
+                        <span className="text-muted-foreground">{q.question}</span><span className="font-medium">{q.answer}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              ) : (
+                <Empty icon={<Check />} title="No decisions yet">What you decide on the Tasks tab, and the choices Marshal logs for you, land here.</Empty>
               )}
-            </div>
-          )}
-
-          <Section title="Due soon" count={soon.length}>
-            {soon.length ? table(soon) : <div className="rounded-lg border border-dashed px-4 py-5 text-center text-xs text-muted-foreground">Nothing due in the next two days.</div>}
-          </Section>
-          <Section title="Open" count={later.length} action={(hidden.length > 0 || done.length > 0) && (
-            <Button size="xs" variant="ghost" onClick={() => setShowDone(!showDone)}>{showDone ? 'Hide' : 'Show'} hidden and finished ({hidden.length + done.length})</Button>
-          )}>
-            {later.length ? table(later) : (
-              <Empty icon={<Check />} title="Nothing else is open">Bills, deadlines, appointments and people waiting on you land here from mail, your deadlines and the weekly checks.</Empty>
-            )}
-            {showDone && (hidden.length > 0 || done.length > 0) && (
-              <div className="mt-3 overflow-hidden surface opacity-75">
-                {[...hidden, ...done].map((i) => (
-                  <div key={i.id} onClick={() => setOpenId(i.id)} className="flex min-h-9 cursor-pointer items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0 hover:bg-accent/50">
-                    <span className={cn('min-w-0 flex-1 truncate', i.status !== 'open' && 'line-through', isPrivate(i) && 'private')}>{i.title}</span>
-                    <span className="text-muted-foreground capitalize">{i.status === 'open' ? `hidden until ${dayLabel(i.snooze!)}` : i.status}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Section>
-
-          {evenings && !area && <Evenings rows={evenings} />}
-
-          {(canSee(me, 'money') || canSee(me, 'career')) && !area && (
-          <Section title="Weekly checks">
-            <div className="grid gap-4 md:grid-cols-2">
-              {canSee(me, 'money') && <ReportCard id="money" title="Money" icon={Wallet} r={life.reports.money} life={life} refresh={refresh} />}
-              {canSee(me, 'career') && <ReportCard id="career" title="Career" icon={Briefcase} r={life.reports.career} life={life} refresh={refresh} />}
-            </div>
-            <p className="mt-2 text-[11px] text-muted-foreground">Money reports facts from your accounts. It never trades and never says what to buy or sell. Career is not legal advice.</p>
-          </Section>
-          )}
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <Section title="Deadlines" count={life.deadlines.length} action={me?.role !== 'viewer' && <Button size="xs" variant="ghost" onClick={() => setEditing(true)}><PenLine /> Edit</Button>}>
-              <div className="overflow-hidden surface">
-                {upcoming.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">No deadlines yet. Add tax dates, renewals and home tasks.</div>}
-                {upcoming.slice(0, 8).map(({ d, when }, n) => (
-                  <div key={d.id || n} className="flex min-h-9 items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0">
-                    <span className="min-w-0 flex-1 truncate">{d.title}</span><Tag area={d.area || 'home'} /><span className="shrink-0 text-muted-foreground">{when}</span>
-                  </div>
-                ))}
-                {upcoming.length > 8 && <button onClick={() => setEditing(true)} className="w-full px-4 py-1.5 text-left text-xs text-muted-foreground hover:bg-accent/50">and {upcoming.length - 8} more</button>}
-              </div>
-            </Section>
-            <Section title="Added by Marshal" count={writes.length}>
-              <div className="overflow-hidden surface">
-                {writes.length === 0 && <div className="px-4 py-5 text-center text-xs text-muted-foreground">Reminders and events Marshal adds show here, each with an undo.</div>}
-                {writes.map((w) => (
-                  <div key={w.id} className="flex min-h-9 items-center gap-3 border-b px-4 py-1.5 text-xs last:border-b-0">
-                    <span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground capitalize">{w.cmd}:</span> <span className="private">{w.title}</span></span>
-                    <span className="shrink-0 text-muted-foreground">{stamp(w.at)}</span>
-                    <Button size="xs" variant="ghost" onClick={() => act(api.post('/api/life/undo', { id: w.id }), 'Undone', refresh)}><Undo2 /> Undo</Button>
-                  </div>
-                ))}
-              </div>
-            </Section>
-          </div>
-
-          {life.decisions.length > 0 && (
-            <Section title="Recent decisions" count={life.decisions.length} action={<span className="text-[11px] text-muted-foreground">Also in your vault: Projects/Marshal/decisions.md</span>}>
-              <div className="overflow-hidden surface">
-                {life.decisions.filter((d) => shown(d.area)).map((d, n) => (
-                  <div key={`${d.at}${n}`} className="flex min-h-9 items-baseline gap-3 border-b px-4 py-2 text-xs last:border-b-0">
-                    <span className="w-[120px] shrink-0 text-muted-foreground tabular-nums">{stamp(d.at)}</span>
-                    <Tag area={d.area} />
-                    <span className="private min-w-0 flex-1 text-muted-foreground">{d.project ? `${d.project}: ` : ''}{d.url ? <a href={d.url} target="_blank" rel="noreferrer" className="hover:underline">{d.what}</a> : d.what}</span>
-                    <span className="private max-w-[35%] font-medium">{d.choice}</span>
-                    <span className="w-[110px] shrink-0 truncate text-right text-muted-foreground">{d.by}</span>
-                  </div>
-                ))}
-              </div>
-            </Section>
-          )}
-          {life.decisions.length === 0 && decided.length > 0 && (
-            <Section title="Decided" count={decided.length}>
-              <div className="overflow-hidden surface">
-                {decided.map((q) => (
-                  <div key={q.id} className="private flex min-h-9 items-baseline gap-3 border-b px-4 py-2 text-xs last:border-b-0">
-                    <span className="min-w-0 flex-1 text-muted-foreground">{q.question}</span><span className="max-w-[45%] font-medium">{q.answer}</span>
-                  </div>
-                ))}
-              </div>
-            </Section>
-          )}
-        </div>
-      </div>
+            </>
+        ),
+      }} />
       <ItemSheet i={life.items.find((i) => i.id === openId) || null} today={today} onClose={() => setOpenId(null)} refresh={refresh} />
       <DeadlineEditor open={editing} onClose={() => setEditing(false)} list={life.deadlines} refresh={refresh} />
     </>

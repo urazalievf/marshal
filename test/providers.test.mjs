@@ -163,7 +163,7 @@ test('think: a provider answer is used as is, with its tokens kept and no Claude
   const out = await T.think({ agent: 'mail', tier: 'gemini:gemini-2.5-flash', schema, prompt: 'mail', system: 'sys', read: ['1 message'] },
     { run: async () => assert.fail('Claude was called'), ask: async (a) => { asked = a; return { output: { a: 'g' }, usage: { input: 9, output: 3 }, cost: null }; } });
   assert.deepEqual(out, { a: 'g' });
-  assert.deepEqual(asked, { provider: 'gemini', model: 'gemini-2.5-flash', schema, system: 'sys', prompt: 'mail' });
+  assert.deepEqual(asked, { provider: 'gemini', model: 'gemini-2.5-flash', schema, system: 'sys', prompt: 'mail', job: 'mail' });
   const e = T.activity(1)[0];
   assert.equal(e.model, 'gemini:gemini-2.5-flash');
   assert.equal(e.provider, 'gemini');
@@ -249,12 +249,15 @@ test('providerUsage: tokens per day in thousands and cost per provider; Claude e
     { at: '2026-12-17T16:00:00Z', agent: 'mail', model: 'haiku', cost: 0.5 },
     { at: '2026-12-01T16:00:00Z', agent: 'mail', model: 'xai:grok-4', tokens: { input: 99999, output: 0 } },
   ];
+  list.push({ at: '2026-12-17T17:00:00Z', agent: 'career', model: 'chatgpt:gpt-5.5', provider: 'chatgpt', tokens: { input: 800, output: 200 } });
   const u = providerUsage(list, now, 7);
   assert.equal(u.tokens.length, 7);
-  assert.deepEqual(u.tokens.at(-1), { day: '2026-12-17', gemini: 1.5, xai: 0, openai: 0, openrouter: 0.5 });
+  const none = { chatgpt: 0, googleai: 0, supergrok: 0 };
+  assert.deepEqual(u.tokens.at(-1), { day: '2026-12-17', gemini: 1.5, xai: 0, openai: 0, openrouter: 0.5, ...none, chatgpt: 1 });
   assert.equal(u.tokens.at(-2).gemini, 1);
-  assert.deepEqual(u.cost, { gemini: 0, xai: 0, openai: 0, openrouter: 0.0012 });
-  assert.deepEqual(u.calls, { gemini: 2, xai: 0, openai: 0, openrouter: 1 });
+  // A subscription call is counted, with no cost: the plan covers it.
+  assert.deepEqual(u.cost, { gemini: 0, xai: 0, openai: 0, openrouter: 0.0012, ...none });
+  assert.deepEqual(u.calls, { gemini: 2, xai: 0, openai: 0, openrouter: 1, ...none, chatgpt: 1 });
 });
 
 let server;

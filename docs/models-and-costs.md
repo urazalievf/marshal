@@ -2,7 +2,8 @@
 
 Marshal runs Claude Code with your own sign-in. Every agent run counts toward your own Claude plan's usage limits, or
 is billed to your API account if you switch a model to an API key. A few agents can also use a model from another
-company (see [Other providers](#other-providers)). Marshal itself is free and stores no key.
+company, with an API key or on a subscription you already have (see [Other providers](#other-providers)). Marshal
+itself is free and stores no key or sign-in.
 
 ## Which model does what
 
@@ -59,6 +60,15 @@ can do the work of the agents that use no tools:
 Everything else stays on Claude. The coach, Money and Balances read your Google Sheet and Copilot Money through
 Claude's connectors, which only Claude can use. Project runs, reviews and the chief are Claude Code sessions.
 
+There are two ways in to each company, and you can use either or both:
+
+| Company | API key (billed per call) | Subscription (your plan, through the company's own tool) |
+|---|---|---|
+| Google | Gemini key | Google AI (Pro, Ultra or the free tier) through Gemini CLI |
+| OpenAI | OpenAI key | ChatGPT (Plus, Pro, Business and the rest) through Codex |
+| xAI | Grok key | SuperGrok through Grok Build: not offered yet, see below |
+| OpenRouter | OpenRouter key | none |
+
 **Add a key.** Get one from the provider ([Gemini](https://aistudio.google.com/apikey), [xAI](https://console.x.ai),
 [OpenAI](https://platform.openai.com/api-keys), [OpenRouter](https://openrouter.ai/keys)) and put it in the macOS
 Keychain yourself, in Terminal. There is no key on the line: macOS asks for it and hides what you type.
@@ -69,7 +79,9 @@ security add-generic-password -U -a marshal -s marshal-gemini-api -w
 
 The others are `marshal-xai-api`, `marshal-openai-api` and `marshal-openrouter-api`. Settings > Models and limits
 shows which ones are connected, lists the models each key can use, and has the line ready to copy. Then pick the
-model for an agent in Settings > Agents, or for quick jobs in Settings > Models and limits.
+model for an agent in Settings > Agents, or for quick jobs in Settings > Models and limits. `marshal doctor` and
+Settings > Connections check each key too: whether the provider takes it, and whether a job is set to a provider that
+has no key yet.
 
 **What to know.**
 
@@ -81,6 +93,48 @@ model for an agent in Settings > Agents, or for quick jobs in Settings > Models 
 - Marshal reads the key from the Keychain only to call that provider. It is sent in the request's header and never
   written to a file, a log or the console.
 - Cost shows only where the provider reports it (OpenRouter does). The Budget page shows each provider's tokens per day.
+
+### Use a subscription instead of a key
+
+If you pay for ChatGPT or Google AI, Marshal can use that plan through the company's own command-line tool. You
+install the tool and sign in to it yourself, in Terminal, once:
+
+```
+npm i -g @google/gemini-cli     # then run gemini and pick Sign in with Google
+npm i -g @openai/codex          # then run codex login and sign in with ChatGPT
+```
+
+Settings > Models and limits shows each company's key and sign-in side by side, says which is set up, and has the next
+command ready to copy. In the model picker, each company lists its API key and its subscription, for example "ChatGPT
+sign-in". `marshal doctor` and Settings > Connections show the same: signed in, installed but not signed in, or not
+installed with the commands that fix it.
+
+Which jobs each one does, and why:
+
+- **Google AI (Gemini CLI): the Planner, Mail, Career and quick jobs.** Marshal runs it with a policy that turns off
+  every tool, so the model is offered none; with no extensions and no MCP servers; and with Marshal's own instructions
+  in place of the tool's coding prompt.
+- **ChatGPT (Codex): Career and quick jobs only.** Marshal runs it read-only, in an empty folder, with no shell, no web
+  search, no subagents and no MCP servers, but Codex always keeps one file-editing tool (which the read-only setting
+  refuses). Since it is not entirely tool-free, it never gets text other people wrote: not Mail, and not the Planner,
+  which reads calendar invites, issues and items from mail.
+- **SuperGrok (Grok Build): not offered yet.** Grok Build has no documented way to answer one prompt with its tools
+  off, so Marshal does not run it. Connections shows whether it is installed and signed in. An xAI API key works for
+  every job.
+
+**What to know.**
+
+- Marshal never opens, copies or sends the sign-in these tools keep, and never calls the company with it. It runs the
+  unchanged tool with the prompt on its input, reads the answer, and checks whether you are signed in with the tool's
+  own status command, or only whether its sign-in file is there.
+- A subscription has its own limits, separate from your Claude plan: a number of requests a day for Google AI, and
+  limits per 5 hours and per week for ChatGPT, shared with the rest of your Codex use. When a limit runs out, the tool
+  is not installed or you are signed out, the agent's own Claude model does that job once, and the Activity log says why.
+- Subscription calls show on the Budget page with their tokens and no cost: your plan covers them.
+- Each one runs under its company's terms for that plan, and the text the agent reads goes to that company.
+- People you share Marshal with use your sign-ins and your plan's limits too. If they start work that uses these
+  agents, keep those agents on Claude or a key.
+- The tools keep their own history on your Mac, in `~/.gemini` and `~/.codex`, as they do when you use them yourself.
 
 ## Seeing what you use
 

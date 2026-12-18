@@ -3,7 +3,7 @@ import { ChevronRight, Network, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { navigate } from '@/lib/router';
 import { Dot, Empty, PageHeader, type Tone } from '@/components/common';
-import { modelColor } from '@/components/charts';
+import { modelColor, modelId, modelLabel } from '@/lib/models';
 import { useInsights, whenLabel, type FlowStep, type OrgNode } from '@/lib/insights';
 
 // Who works for whom: him, the chief he talks to, and under it his work, his life and what Marshal runs on its own.
@@ -15,9 +15,9 @@ const KIND: Record<string, string> = { build: 'Building', fix: 'Fixing', review:
 
 export function ModelChip({ model }: { model: string }) {
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-px text-[11px] text-muted-foreground">
+    <span title={modelId(model) || undefined} className="inline-flex shrink-0 items-center gap-1 rounded border px-1.5 py-px text-[11px] text-muted-foreground">
       <span className="size-2 rounded-full" style={{ background: modelColor(model) }} />
-      {model[0].toUpperCase() + model.slice(1)}
+      {modelLabel(model)}
     </span>
   );
 }

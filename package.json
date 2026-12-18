@@ -1,6 +1,6 @@
 {
   "name": "marshal",
-  "version": "1.2.0",
+  "version": "1.4.0.1",
   "private": true,
   "type": "module",
   "bin": {

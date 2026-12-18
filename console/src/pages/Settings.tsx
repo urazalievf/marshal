@@ -2,9 +2,9 @@ import * as React from 'react';
 import {
   Activity, Bell, Bot, CalendarDays, Check, Copy, Cpu, ExternalLink, KeyRound, FolderGit2, Lock, Monitor, Pause, Play, Plug, RotateCcw, ShieldCheck, SlidersHorizontal, TriangleAlert, Users,
 } from 'lucide-react';
-import { api, usePoll, type Connection, type ActivityRow, type AgentConfig, type People, type Person, type Provider, type Setting, type SettingsData, type State } from '@/lib/api';
-import { ModelPicker, providerModels, useProviders } from '@/components/model-picker';
-import { modelColor, PROVIDER_LABEL } from '@/lib/models';
+import { api, usePoll, type Connection, type ActivityRow, type AgentConfig, type People, type Person, type Provider, type Subscription, type Setting, type SettingsData, type State } from '@/lib/api';
+import { ModelPicker, planBlock, providerModels, useProviders } from '@/components/model-picker';
+import { COMPANIES, modelColor, modelId, modelKey, modelLabel, PROVIDER_LABEL, SUBSCRIPTIONS } from '@/lib/models';
 import { navigate, usePath } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -32,7 +32,7 @@ const SECTIONS = [
 const stamp = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-type Ctx = { data: SettingsData; set: (key: string, value: unknown) => void; refresh: () => void; providers: Provider[] };
+type Ctx = { data: SettingsData; set: (key: string, value: unknown) => void; refresh: () => void; providers: Provider[]; plans: Subscription[] };
 
 function Card({ title, children, action }: { title?: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
@@ -75,7 +75,7 @@ function Control({ s, ctx }: { s: Setting; ctx: Ctx }) {
     }
   }
   if (s.type === 'select' && s.providers) {
-    return <ModelPicker label={s.label} value={String(v)} claude={s.options!} providers={ctx.providers} onChange={(x) => ctx.set(s.key, x)} />;
+    return <ModelPicker label={s.label} value={String(v)} claude={s.options!} providers={ctx.providers} plans={ctx.plans} job={s.job || 'quick'} onChange={(x) => ctx.set(s.key, x)} />;
   }
   switch (s.type) {
     case 'bool': return <Switch aria-label={s.label} checked={v === true} onCheckedChange={(x) => ctx.set(s.key, x)} />;
@@ -89,7 +89,22 @@ function Control({ s, ctx }: { s: Setting; ctx: Ctx }) {
         {s.options!.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </Select>
     );
-    case 'list': return <ChipList value={(v as string[]) || []} onChange={(x) => ctx.set(s.key, x)} placeholder="Add, then Enter" />;
+    case 'list': {
+      const on = (v as string[]) || [];
+      // A list with fixed options (money sources) is a set of checkboxes; any number of them can be on.
+      if (s.options) return (
+        <div className="flex flex-wrap justify-end gap-x-4 gap-y-1.5">
+          {s.options.map((o) => (
+            <label key={o.value} className="flex cursor-pointer items-center gap-2 text-[13px] whitespace-nowrap">
+              <input type="checkbox" className="size-4 accent-[var(--primary)]" checked={on.includes(o.value)}
+                onChange={(e) => ctx.set(s.key, e.target.checked ? [...on, o.value] : on.filter((x) => x !== o.value))} />
+              {o.label}
+            </label>
+          ))}
+        </div>
+      );
+      return <ChipList value={on} onChange={(x) => ctx.set(s.key, x)} placeholder="Add, then Enter" />;
+    }
     default: return <CommitInput aria-label={s.label} className="w-[260px]" value={String(v ?? '')} placeholder="Not set" onCommit={(x) => ctx.set(s.key, x)} />;
   }
 }
@@ -175,14 +190,14 @@ function AgentCard({ a, ctx }: { a: AgentConfig; ctx: Ctx }) {
           {a.tier === 'none' ? <span className="pt-1.5 text-muted-foreground">Plain code. It calls no model and costs nothing.</span> : (
             <>
               {a.providers ? (
-                <ModelPicker label={`${a.name} model`} value={a.tier} providers={ctx.providers} onChange={(t) => change({ tier: t })}
+                <ModelPicker label={`${a.name} model`} value={a.tier} providers={ctx.providers} plans={ctx.plans} job={a.id} onChange={(t) => change({ tier: t })}
                   claude={['haiku', 'sonnet', 'opus', 'fable'].map((t) => ({ value: t, label: cap(t) }))} />
               ) : (
                 <Select aria-label={`${a.name} model`} value={a.tier} onChange={(e) => change({ tier: e.target.value })}>
                   {['haiku', 'sonnet', 'opus', 'fable'].map((t) => <option key={t} value={t}>{cap(t)}</option>)}
                 </Select>
               )}
-              <span className="text-xs text-muted-foreground">{TIER_HELP[a.tier] || (a.tier.includes(':') ? `If it does not answer, Claude does the job.` : '')}</span>
+              <span className="text-xs text-muted-foreground">{TIER_HELP[a.tier] || (a.tier.includes(':') ? (SUBSCRIPTIONS.has(modelKey(a.tier)) ? 'On your plan. If it does not answer or its limit runs out, Claude does the job.' : 'If it does not answer, Claude does the job.') : '')}</span>
             </>
           )}
         </div>
@@ -291,7 +306,7 @@ function Privacy({ ctx }: { ctx: Ctx }) {
           ))}
         </Card>
       )}
-      <Rows ctx={ctx} title="Calendar, reminders and money" keys={['privacy.calendar', 'privacy.reminders', 'privacy.money', 'money.source']} />
+      <Rows ctx={ctx} title="Calendar, reminders and money" keys={['privacy.calendar', 'privacy.reminders', 'privacy.money', 'money.sources']} />
       <Rows ctx={ctx} title="Notes in your vault" keys={['privacy.finance', 'privacy.career', 'privacy.contracts', 'privacy.immigration', 'privacy.health']} />
       <p className="-mt-3 mb-5 text-xs text-muted-foreground">Your Identity folder and encrypted notes are never read, whatever is set here. The chief follows a change here after its next restart; Marshal tells you when one is needed.</p>
       <Card title="Access on this Mac" action={needs ? <Button size="xs" onClick={() => act(api.post('/api/settings/grant'), 'Updated', ctx.refresh)}>Ask macOS for access</Button> : undefined}>
@@ -321,7 +336,7 @@ function Privacy({ ctx }: { ctx: Ctx }) {
   );
 }
 
-const GROUPS = [['core', 'Marshal'], ['apple', 'Apple: Calendar, Reminders and Mail'], ['claude', "Claude's connectors"], ['optional', 'Optional']] as const;
+const GROUPS = [['core', 'Marshal'], ['apple', 'Apple: Calendar, Reminders and Mail'], ['claude', "Claude's connectors"], ['providers', "Other companies' models"], ['optional', 'Optional']] as const;
 
 function Connections() {
   const [data, setData] = React.useState<{ list: Connection[]; at: string } | null>(null);
@@ -401,22 +416,64 @@ function ProviderRow({ p }: { p: Provider }) {
   );
 }
 
+// A subscription: whether the company's own tool is installed and signed in, the Terminal line that does the next step,
+// and the jobs it can do. The sign-in stays with the tool; the console never sees it.
+const JOBS_SAID: Record<string, string> = { planner: 'the Planner', mail: 'Mail', career: 'Career', quick: 'quick jobs' };
+const listed = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+function PlanRow({ p }: { p: Subscription }) {
+  const [copied, setCopied] = React.useState(false);
+  const block = planBlock(p, p.jobs[0] || 'none');
+  // The line to copy: the install, or the sign-in, without the words around it.
+  const next = !p.offered ? '' : !p.installed ? (p.install.startsWith('npm ') ? p.install : '') : !p.signedIn ? p.login.replace(/ \(.*\)$/, '') : '';
+  const jobs = listed(p.jobs.map((j) => JOBS_SAID[j] || j));
+  const help = !p.offered ? `${p.why}.`
+    : !p.installed ? `Install ${p.tool} in Terminal (${p.install}), then sign in: ${p.login}. Then it can do ${jobs}.`
+      : !p.signedIn ? `Sign in in Terminal: ${p.login}${p.note ? `. It is ${p.note}` : ''}.`
+        : `Ready on your ${p.name} plan for ${jobs}.${p.why ? ` ${p.why}.` : ''}`;
+  return (
+    <Line label={<span className="flex items-center gap-2"><span className="size-2 rounded-full" style={{ background: modelColor(p.id) }} />{p.name} sign-in
+      {!p.offered ? <Badge>Not offered yet</Badge> : block === '' ? <Badge tone="ok"><Check /> Signed in</Badge> : <Badge>{p.installed ? 'Not signed in' : 'Not installed'}</Badge>}</span>}
+      help={help}>
+      {next && (
+        <Tip label={next}>
+          <Button size="xs" variant="secondary" onClick={() => { navigator.clipboard.writeText(next).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }); }}>
+            {copied ? <Check /> : <Copy />} {copied ? 'Copied' : p.installed ? 'Copy sign-in command' : 'Copy install command'}
+          </Button>
+        </Tip>
+      )}
+    </Line>
+  );
+}
+
 function Models({ ctx }: { ctx: Ctx }) {
   const kinds = keysOf(ctx, 'models').filter((k) => k.startsWith('kinds.'));
-  const on = ctx.providers.filter((p) => p.connected).map((p) => PROVIDER_LABEL[p.id] || p.name);
+  const on = [...ctx.providers.filter((p) => p.connected).map((p) => `${PROVIDER_LABEL[p.id] || p.name} (key)`),
+    ...ctx.plans.filter((p) => p.offered && p.installed && p.signedIn).map((p) => `${p.name} (sign-in)`)];
   return (
     <>
       <Rows ctx={ctx} title="Which model does what in projects" keys={kinds} />
       <Rows ctx={ctx} title="Limits" keys={['caps.fable', 'caps.opus', 'maxParallelRuns', 'autoCaps.perProject', 'autoCaps.total']} />
       <Rows ctx={ctx} title="Sign-in" keys={keysOf(ctx, 'models').filter((k) => k.startsWith('auth.'))} />
-      {ctx.providers.length > 0 && (
+      {(ctx.providers.length > 0 || ctx.plans.length > 0) && (
         <Card title="Other companies' models">
-          {ctx.providers.map((p) => <ProviderRow key={p.id} p={p} />)}
-          <div className="bg-raised px-4 py-3 text-xs leading-[1.6] text-muted-foreground">
-            The Planner, Mail, Career and quick jobs can use these; they work without tools. Coach, Money and Balances read your
-            connectors, and project agents run in Claude Code, so they stay on Claude. What an agent reads goes to the company whose
-            model you pick: for Mail, that is the text of your new mail. If a model does not answer, Claude does that job.
-            {on.length ? ` Ready now: ${on.join(', ')}.` : ''}
+          {COMPANIES.map(({ company, key, plan }) => {
+            const k = ctx.providers.find((p) => p.id === key);
+            const s = ctx.plans.find((p) => p.id === plan);
+            return <React.Fragment key={company}>{k && <ProviderRow p={k} />}{s && <PlanRow p={s} />}</React.Fragment>;
+          })}
+          <div className="space-y-2 bg-raised px-4 py-3 text-xs leading-[1.6] text-muted-foreground">
+            <p>
+              The Planner, Mail, Career and quick jobs can use these; they work without tools. Coach, Money and Balances read your
+              connectors, and project agents run in Claude Code, so they stay on Claude. What an agent reads goes to the company whose
+              model you pick: for Mail, that is the text of your new mail.
+            </p>
+            <p>
+              Each company has two ways in: an API key, billed per call, or your subscription, through the company's own tool that you
+              install and sign in to in Terminal (Marshal never sees that sign-in). A subscription has its own daily or 5-hour limits
+              and runs under its company's terms. When a model does not answer or a limit runs out, Claude does that job. People you
+              share Marshal with use your sign-ins too, so keep what they start on Claude or a key.
+              {on.length ? ` Ready now: ${on.join(', ')}.` : ''}
+            </p>
           </div>
         </Card>
       )}
@@ -629,7 +686,7 @@ function ActivityLog() {
           <div key={n} className="flex min-h-9 items-baseline gap-3 border-b px-4 py-1.5 text-xs last:border-b-0">
             <span className="w-[120px] shrink-0 text-muted-foreground tabular-nums">{stamp(a.at)}</span>
             <span className="w-[80px] shrink-0 font-medium capitalize">{a.agent}</span>
-            <span className="w-[60px] shrink-0 text-muted-foreground capitalize">{a.model || ''}</span>
+            <span title={modelId(a.model) || undefined} className="w-[60px] shrink-0 truncate text-muted-foreground">{modelLabel(a.model)}</span>
             <span className="min-w-0 flex-1">
               <span className={cn(a.did === 'failed' && 'text-destructive')}>{a.did}{a.error ? `: ${a.error}` : ''}</span>
               {a.read?.length ? <span className="text-muted-foreground"> · read {a.read.join(', ')}</span> : null}
@@ -657,7 +714,7 @@ export function SettingsPage({ state, refresh: refreshState }: { state: State; r
     await act(api.post('/api/settings', { key, value }), undefined, refresh);
     setLocal((l) => { const n = { ...l }; delete n[key]; return n; });
   };
-  const ctx: Ctx | null = data ? { data: { ...data, values: { ...data.values, ...local } }, set, refresh, providers: prov.data?.providers ?? [] } : null;
+  const ctx: Ctx | null = data ? { data: { ...data, values: { ...data.values, ...local } }, set, refresh, providers: prov.data?.providers ?? [], plans: prov.data?.plans ?? [] } : null;
   const warn = data && (!data.helper || data.access?.error || ['calendar', 'reminders', 'mail'].some((k) => data.access?.[k as 'mail'] !== 'allowed'));
   return (
     <>

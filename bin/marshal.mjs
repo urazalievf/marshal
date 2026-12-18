@@ -29,7 +29,7 @@ import { mergeReviewed, readyToMerge } from '../lib/merge.mjs';
 import { chiefStatus, readThread, deliver } from '../lib/chief.mjs';
 import { serveMcp } from '../lib/mcp.mjs';
 import { checkConnections, connectClaudeApp, failing } from '../lib/connections.mjs';
-import { moneyPrompt, importCsv } from '../lib/money.mjs';
+import { moneyPrompt, importFile } from '../lib/money.mjs';
 import { existsSync, lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { scanLeftovers, removeWorktree, size as kbSize } from '../lib/cleanup.mjs';
@@ -431,7 +431,7 @@ const commands = {
   async doctor() {
     const list = await checkConnections();
     const mark = (c) => (c.ok === true ? '✓' : c.ok === false ? '✗' : '-');
-    const groups = { core: 'Marshal', apple: 'Apple (Calendar, Reminders, Mail)', claude: "Claude's connectors", optional: 'Optional' };
+    const groups = { core: 'Marshal', apple: 'Apple (Calendar, Reminders, Mail)', claude: "Claude's connectors", providers: "Other companies' models: API keys and sign-ins", optional: 'Optional' };
     for (const [g, title] of Object.entries(groups)) {
       const xs = list.filter((c) => c.group === g);
       if (!xs.length) continue;
@@ -442,7 +442,7 @@ const commands = {
     console.log(bad.length ? `\n${bad.length} to fix.` : '\nEverything Marshal uses is connected.');
     if (bad.length) process.exitCode = 1;
   },
-  // Money from Personal Finance (through the Claude app) or from a bank's CSV export.
+  // Money from Personal Finance (through the Claude app), or a file from Monarch, YNAB, Mint, Copilot or a bank.
   money() {
     const [sub, file] = args;
     if (sub === 'connect') {
@@ -450,15 +450,15 @@ const commands = {
       const script = (() => { try { return lstatSync(link) && link; } catch { return join(repoRoot, 'bin', 'marshal.mjs'); } })();
       const r = connectClaudeApp({ script });
       console.log(r.changed ? `The Claude app now has the marshal connector (${r.backup ? `its settings were copied to ${r.backup}` : 'new settings file'}).` : 'The Claude app already has the marshal connector.');
-      return console.log('Quit and reopen the Claude app. Then, in a chat with Personal Finance on, paste what marshal money prompt prints.');
+      return console.log('Quit and reopen the Claude app. Then, in a chat with Personal Finance on, say "Sync my money to Marshal" (marshal money prompt prints the whole request).');
     }
     if (sub === 'prompt') return console.log(moneyPrompt());
     if (sub === 'import') {
-      if (!file || !existsSync(file)) die('Usage: marshal money import <file.csv>');
-      const s = importCsv(readFileSync(file, 'utf8'));
-      return console.log(`Saved: ${s.accounts.length} account(s)${s.month.spent !== null ? `, ${s.month.label} spending ${s.month.spent}` : ''}.`);
+      if (!file || !existsSync(file)) die('Usage: marshal money import <file> (CSV or OFX/QFX)');
+      const r = importFile(readFileSync(file, 'utf8'), basename(file));
+      return console.log(`${r.format}: ${r.added} new, ${r.updated} updated, ${r.merged} already there from another source, ${r.skipped} skipped, ${r.accounts} account(s).`);
     }
-    die('Usage: marshal money connect | marshal money prompt | marshal money import <file.csv>');
+    die('Usage: marshal money connect | marshal money prompt | marshal money import <file>');
   },
   // The local connector the Claude app starts, for the Marshal Money page: it can only save a money snapshot.
   mcp: () => serveMcp(),

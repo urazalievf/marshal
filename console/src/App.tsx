@@ -1,9 +1,9 @@
 import { Toaster } from 'sonner';
 import * as React from 'react';
-import { Bot, Compass, FolderGit2, Gauge, HeartPulse, LayoutList, ListChecks, LogOut, MessageSquare, MoonStar, Network, Pause, Play, Search, Settings, Sun, Wallet } from 'lucide-react';
+import { Bot, FolderGit2, Gauge, HeartPulse, LayoutList, ListChecks, LogOut, MessageSquare, MoonStar, Network, Pause, Play, Search, Settings, Sun, Wallet } from 'lucide-react';
 import { needsCount, api, setZone, usePoll, type Display, type Me, type State, type Chief as ChiefData, chiefState } from '@/lib/api';
 import { MeProvider, canAct, canSee, isOwner } from '@/lib/me';
-import { usePath, navigate } from '@/lib/router';
+import { movedTo, usePath, navigate } from '@/lib/router';
 import { cn } from '@/lib/utils';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { act, Dot } from '@/components/common';
@@ -16,7 +16,6 @@ import { WorkPage } from '@/pages/Work';
 import { AgentsPage } from '@/pages/Agents';
 import { ProjectsPage } from '@/pages/Projects';
 import { BudgetPage } from '@/pages/Budget';
-import { PrioritiesPage } from '@/pages/Priorities';
 import { TodayPage } from '@/pages/Today';
 import { MoneyPage } from '@/pages/Money';
 import { JoinPage } from '@/pages/Join';
@@ -37,7 +36,6 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
     { path: '/map', label: 'Map', icon: Network, show: work },
     { path: '/agents', label: 'Agents', icon: Bot, show: work },
     { path: '/projects', label: 'Projects', icon: FolderGit2, show: work },
-    { path: '/priorities', label: 'Priorities', icon: Compass, show: owner },
   ] },
   { group: 'Life', items: [
     { path: '/life', label: 'Life', icon: HeartPulse, show: (me) => LIFE_AREAS.some((a) => canSee(me, a)) },
@@ -47,6 +45,13 @@ const NAV: { group: string | null; items: NavItem[] }[] = [
     { path: '/budget', label: 'Budget', icon: Gauge, show: owner },
     { path: '/settings', label: 'Settings', icon: Settings, show: owner },
   ] },
+];
+const TABS: [string, string, ((me: Me | null) => boolean)?][] = [
+  ['/work/prs', 'Pull requests'], ['/work/priorities', 'Priorities', owner],
+  ['/life/calendar', 'Calendar'], ['/life/coach', 'Coach', (me) => canSee(me, 'coach')],
+  ['/life/checks', 'Weekly checks', (me) => canSee(me, 'money') || canSee(me, 'career')], ['/life/history', 'History'],
+  ['/money/transactions', 'Transactions'], ['/money/budgets', 'Budgets'], ['/money/recurring', 'Recurring'], ['/money/accounts', 'Accounts'],
+  ['/money/investments', 'Investments'], ['/money/cashflow', 'Cash flow'], ['/money/sources', 'Sources'],
 ];
 const allowedPath = (path: string, me: Me | null) => NAV.flatMap((g) => g.items).find((i) => i.path !== '/' && path.startsWith(i.path))?.show(me) ?? true;
 
@@ -209,6 +214,12 @@ function useCommands(state: State | null, refresh: () => void): Command[] {
   const pages: Command[] = NAV.flatMap((g) => g.items.filter((i) => i.show(me)).map((i) => ({
     id: i.path, label: i.label, group: 'Pages', icon: i.icon, badge: counts[i.path] || undefined, run: () => navigate(i.path),
   })));
+  // Each page's tabs, so "transactions" or "priorities" opens the tab itself.
+  const items = NAV.flatMap((g) => g.items);
+  for (const [path, label, show = () => true] of TABS) {
+    const parent = items.find((i) => path.startsWith(`${i.path}/`));
+    if (parent?.show(me) && show(me)) pages.push({ id: path, label: `${parent.short || parent.label}: ${label}`, group: 'Pages', icon: parent.icon, run: () => navigate(path) });
+  }
   const actions: Command[] = [];
   const proposed = state?.plan?.tasks.filter((t) => t.status === 'proposed').length ?? 0;
   if (proposed && canAct(me, 'work')) {
@@ -227,6 +238,7 @@ function useCommands(state: State | null, refresh: () => void): Command[] {
 
 export function App() {
   const path = usePath();
+  React.useEffect(() => { const to = movedTo(path); if (to) navigate(to, { replace: true }); }, [path]);
   const who = usePoll<Me | { signedIn: false }>('/api/me', 60_000);
   const signedIn = who.data?.signedIn === true;
   const st = usePoll<State>(signedIn ? '/api/state' : null, 5000);
@@ -253,7 +265,6 @@ export function App() {
     if (path.startsWith('/agents')) return <AgentsPage state={state} refresh={st.refresh} />;
     if (path.startsWith('/projects')) return <ProjectsPage state={state} refresh={st.refresh} />;
     if (path.startsWith('/budget')) return <BudgetPage state={state} />;
-    if (path.startsWith('/priorities')) return <PrioritiesPage />;
     return <TodayPage state={state} refresh={st.refresh} />;
   })();
   return (

@@ -80,10 +80,11 @@ function Steps({ flow }: { flow: NonNullable<Insights['flow']> }) {
         const c = n(id);
         const warn = id === 'merge' && red > 0;
         return (
-          <div key={id} className={cn('min-w-0 rounded-[5px] py-1 text-center ring-1 ring-inset',
-            c ? (warn ? 'bg-signal/15 ring-signal/30' : 'bg-white/[0.1] ring-white/[0.1]') : 'ring-white/[0.05]')}>
-            <div className={cn('text-[13px] leading-4 font-semibold tabular-nums', c ? (warn ? 'text-signal' : 'text-white') : 'text-ink-faint')}>{c}</div>
-            <div className="truncate text-[10px] leading-4 text-ink-muted">{label}</div>
+          <div key={id} className="min-w-0">
+            <div className={cn('rounded-[5px] py-1 text-center text-[13px] leading-4 font-semibold tabular-nums ring-1 ring-inset',
+              c ? (warn ? 'bg-signal/15 text-signal ring-signal/30' : 'bg-white/[0.1] text-white ring-white/[0.1]') : 'text-ink-faint ring-white/[0.05]')}>{c}</div>
+            {/* Centered under its box, and free to be a little wider than it: a narrow panel never cuts a step's name. */}
+            <div className="mt-1 flex justify-center"><span className="text-[9.5px] leading-3 whitespace-nowrap text-ink-muted">{label}</span></div>
           </div>
         );
       })}

@@ -52,8 +52,8 @@ for the projects where a bad merge is cheap to undo. The switches are also on th
 
 ## 3. Write your priorities
 
-The Priorities page edits `brief.md` in your notes folder (`Projects/Marshal/brief.md`). The planner reads it every
-morning before it lines up work, so a few plain lines go a long way:
+The Priorities tab, under Plan and PRs, edits `brief.md` in your notes folder (`Projects/Marshal/brief.md`). The
+planner reads it every morning before it lines up work, so a few plain lines go a long way:
 
 ```
 - Shop: the holiday sale starts Dec 20. Nothing that touches prices after Dec 18.

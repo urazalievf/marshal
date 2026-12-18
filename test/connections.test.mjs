@@ -56,7 +56,10 @@ function mac(o = {}) {
     return { calendar: 'allowed', reminders: 'allowed', mail: 'allowed', ...o.access };
   };
   return { run, helper, ran, helperReady: () => o.helper !== false, telegram: () => (o.telegram === false ? null : { token: 't', chatId: 1 }),
-    desktop: () => (o.desktop === false ? {} : { mcpServers: { marshal: { command: 'node' } } }), fetchOk: async () => o.ollama !== false };
+    desktop: () => (o.desktop === false ? {} : { mcpServers: { marshal: { command: 'node' } } }), fetchOk: async () => o.ollama !== false,
+    // Provider keys: o.keys maps a provider to the models its key lists, or to the error the provider answers with.
+    hasKey: (id) => Object.hasOwn(o.keys || {}, id), plans: () => o.plans || [],
+    models: async (id) => { const k = o.keys[id]; if (k instanceof Error) throw k; return k; } };
 }
 
 const byId = (list) => Object.fromEntries(list.map((c) => [c.id, c]));
@@ -140,4 +143,34 @@ test('marshal money connect adds only its own entry to the Claude app, backs the
   const fresh = join(dir, 'new', 'claude_desktop_config.json');
   assert.equal(connectClaudeApp({ file: fresh, node: 'n', script: 's' }).backup, null);
   assert.ok(existsSync(fresh));
+});
+
+test('other companies\' models: no key and nothing set to it is optional; a key the provider takes says how many models', async () => {
+  const m = mac({ keys: { gemini: ['gemini-2.5-flash', 'gemini-2.5-pro'] } });
+  const list = await checkConnections({ ...m, cfg: { agents: { mail: { tier: 'gemini:gemini-2.5-flash' } } } });
+  const c = byId(list);
+  assert.equal(c['provider:gemini'].group, 'providers');
+  assert.equal(c['provider:gemini'].ok, true);
+  assert.match(c['provider:gemini'].detail, /2 models.*Mail/);
+  for (const id of ['xai', 'openai', 'openrouter']) {
+    assert.equal(c[`provider:${id}`].ok, null, id);
+    assert.match(c[`provider:${id}`].fix, new RegExp(`security add-generic-password -U -a marshal -s marshal-${id}-api -w`));
+  }
+  assert.deepEqual(failing(list), []);
+});
+
+test('other companies\' models: a job set to a provider without a key, or a key it refuses, fails with the step that fixes it', async () => {
+  const m = mac({ keys: { xai: new Error('xAI Grok answered 401: Incorrect API key') } });
+  const cfg = { agents: { planner: { tier: 'openai:gpt-5' }, career: { tier: 'openai:gpt-5', enabled: false } }, cheap: 'xai:grok-4-fast' };
+  const list = await checkConnections({ ...m, cfg });
+  const c = byId(list);
+  assert.equal(c['provider:openai'].ok, false);
+  // Only the Planner counts: Career is turned off.
+  assert.match(c['provider:openai'].detail, /^No key, and Planner is set to it/);
+  assert.match(c['provider:openai'].fix, /marshal-openai-api/);
+  assert.equal(c['provider:xai'].ok, false);
+  assert.match(c['provider:xai'].detail, /401/);
+  assert.match(c['provider:xai'].fix, /console\.x\.ai.*marshal-xai-api/);
+  assert.equal(c['provider:gemini'].ok, null);
+  assert.deepEqual(failing(list).map((x) => x.id).sort(), ['provider:openai', 'provider:xai']);
 });

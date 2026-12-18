@@ -176,9 +176,12 @@ export type LogRow = { day: string; w?: number; d?: number; t?: number; m?: numb
 export type AgendaEvent = { id: string; title: string; start: string; end: string; allDay: boolean; calendar: string; location?: string };
 export type Deadline = { id?: string; title: string; date?: string; monthly?: number; months?: number[]; lead: number; area?: string };
 export type Slot = { slot?: string; at: string; ok: boolean; did: string; tries?: number };
+// An open reminder from the Reminders app. priority: 0 none, 1 to 4 high, 5 medium, 6 to 9 low.
+export type AppleReminder = { id: string; title: string; list: string; due: string | null; timed: boolean; priority: number };
+
 export type Life = {
   today: string; logDay: string | null; decisions: Decision[]; items: LifeItem[]; questions: Question[]; writes: LifeWrite[]; reports: Record<string, LifeReport>;
-  coach: CoachMessage[]; log: LogRow[]; agenda: AgendaEvent[]; deadlines: Deadline[];
+  coach: CoachMessage[]; log: LogRow[]; agenda: AgendaEvent[]; deadlines: Deadline[]; reminders?: AppleReminder[]; remindersOn?: boolean;
   agents: Record<string, { name: string; enabled: boolean; last: Slot | null; running: boolean }>;
 };
 
@@ -187,6 +190,8 @@ export type Setting = {
   def: unknown; min?: number; max?: number; options?: { value: string; label: string }[];
   // Also takes another company's model, saved as "<provider>:<model>".
   providers?: boolean;
+  // Which job the model is for, when a subscription can do only some jobs (quick: inbox sorting).
+  job?: string;
 };
 export type AgentConfig = {
   id: string; name: string; job: string; tier: string; times?: string[]; days?: number[]; reads: string[]; tools?: string[];
@@ -194,8 +199,14 @@ export type AgentConfig = {
   providers?: boolean;
 };
 // Other companies' models (Settings > Models). No key ever reaches the console: only whether one is in the Keychain.
-export type Provider = { id: string; name: string; connected: boolean; keychain: string; addKey: string; keys: string };
-export type Providers = { providers: Provider[]; okAgents: string[]; cheap: string };
+export type Provider = { id: string; name: string; company?: string; connected: boolean; keychain: string; addKey: string; keys: string };
+// A subscription (ChatGPT, Google AI, SuperGrok) through the company's own command-line tool, signed in in Terminal. The
+// console learns only whether the tool is there and signed in, never the sign-in. `jobs`: planner, mail, career, quick.
+export type Subscription = {
+  id: string; company: string; name: string; tool: string; installed: boolean; signedIn: boolean; note?: string;
+  install: string; login: string; jobs: string[]; offered: boolean; why?: string;
+};
+export type Providers = { providers: Provider[]; plans?: Subscription[]; okAgents: string[]; cheap: string };
 export type Access = { calendar?: string; reminders?: string; mail?: string; error?: string };
 export type SettingsData = {
   schema: Setting[]; values: Record<string, unknown>; agents: AgentConfig[]; access: Access; helper: boolean;
@@ -208,15 +219,38 @@ export type ActivityRow = { at: string; agent: string; model?: string; read?: st
 
 // ---------- money and sharing ----------
 
-export type MoneyAccount = { name: string; kind: 'cash' | 'credit' | 'investment' | 'loan' | 'other'; balance: number; institution?: string };
+export type MoneyKind = 'cash' | 'credit' | 'investment' | 'loan' | 'other';
+export type MoneyAccount = { name: string; kind: MoneyKind; balance: number; institution?: string };
 export type MoneySnapshot = {
   source: 'claude' | 'copilot' | 'csv'; at: string; asOf: string | null; netWorth: number | null; accounts: MoneyAccount[];
   month: { label: string; spent: number | null; lastMonth: number | null; categories: { name: string; spent: number }[] };
   upcoming: { name: string; amount: number | null; due: string | null }[];
   credits: { card: string; name: string; amount: number | null; expires: string | null }[];
 };
-export type Money = { on: boolean; source: 'claude' | 'copilot' | 'csv'; snapshot: MoneySnapshot | null; report: LifeReport | null; running: boolean; prompt?: string };
-export type Connection = { id: string; group: 'core' | 'apple' | 'claude' | 'optional'; name: string; ok: boolean | null; detail: string; fix?: string; used?: boolean };
+// Marshal's own ledger (lib/ledger.mjs): accounts and transactions from every source, merged so nothing shows twice.
+export type MoneyCategory = { id: string; label: string; group: 'spend' | 'income' | 'transfer' };
+// balance is null for an account seen only in transactions; credit and loan balances are negative (owed).
+export type LedgerAccount = { id: string; name: string; kind: MoneyKind; institution?: string; mask?: string; balance: number | null; limit: number | null;
+  updatedAt: string; trend: { day: string; balance: number }[]; sources: string[]; hidden: boolean };
+export type MoneyTxn = { id: string; date: string; name: string; raw?: string; amount: number; category: string; account: string; accountName: string;
+  pending: boolean; excluded: boolean; reviewed: boolean; note?: string; recurring: string | null; sources: string[]; srcCategory?: string; userCategory: boolean };
+export type MoneyOverview = { month: string; label: string; spent: number | null; lastMonthSameDay: number | null; income: number | null;
+  pace: { day: number; thisMonth: number | null; lastMonth: number | null }[]; budgetTotal: number | null; netWorth: number | null;
+  netWorthTrend: { day: string; value: number }[]; toReview: number; topCategories: { id: string; label: string; spent: number; budget: number | null }[];
+  upcoming: { id: string; name: string; amount: number | null; due: string | null; category: string | null }[] };
+export type MoneyBudget = { id: string; label: string; budget: number | null; spent: number; lastMonth: number; avg3: number | null; pace: 'under' | 'on' | 'over' | null };
+export type MoneyRecurring = { id: string; name: string; category: string; amount: number; every: 'week' | '2 weeks' | 'month' | 'quarter' | 'year';
+  last: string; next: string; account: string; flow: 'out' | 'in'; active: boolean; history: { date: string; amount: number }[] };
+export type CashflowMonth = { month: string; label: string; income: number; spent: number; net: number };
+export type MoneyHolding = { account: string; symbol: string | null; name: string; quantity: number | null; value: number; costBasis: number | null };
+// copilot and claude sync; each kind of file imported is its own source, file:<format>.
+export type MoneySource = { id: string; label: string; on: boolean; lastSync: string | null; accounts: number; how: string };
+export type MoneyImport = { ok: boolean; format: string; source: string; added: number; updated: number; merged: number; skipped: number; accounts: number };
+export type Money = { on: boolean; source: 'claude' | 'copilot' | 'csv'; sources?: MoneySource[]; syncedAt?: string | null; stale?: boolean; empty?: boolean;
+  prompt?: string; categories?: MoneyCategory[]; overview?: MoneyOverview | null; budgets?: MoneyBudget[]; recurring?: MoneyRecurring[];
+  cashflow?: CashflowMonth[]; accounts?: LedgerAccount[]; holdings?: MoneyHolding[]; snapshot: MoneySnapshot | null; report?: LifeReport | null; running?: boolean };
+export type MoneyTxns = { list: MoneyTxn[]; months: string[]; total: number };
+export type Connection = { id: string; group: 'core' | 'apple' | 'claude' | 'providers' | 'optional'; name: string; ok: boolean | null; detail: string; fix?: string; used?: boolean };
 
 export type Device = { id: string; device: string; createdAt: string; lastAt: string };
 export type Person = { id: string; name: string; role: 'owner' | 'manager' | 'viewer'; areas: string[]; createdAt: string; devices: Device[]; invited: boolean };

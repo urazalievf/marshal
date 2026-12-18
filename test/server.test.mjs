@@ -147,7 +147,7 @@ test('chief, merge and pipeline actions reach their handlers', async () => {
   await post('/api/prs/merge', { url: 'https://github.com/someone/shop/pull/4', anyway: true });
   await post('/api/pipelines/ack', { url: 'https://github.com/someone/shop/pull/3' });
   await post('/api/projects/website', { autoMerge: true });
-  assert.deepEqual(calls, [['chiefSend', 'sp: fix it'], ['permission', 'abc12', 'deny'], ['chiefStart'], ['chiefRestart'], ['chiefOpen'],
+  assert.deepEqual(calls, [['chiefSend', 'sp: fix it', []], ['permission', 'abc12', 'deny'], ['chiefStart'], ['chiefRestart'], ['chiefOpen'],
     ['merge', 'https://github.com/someone/shop/pull/3', OWNER, { anyway: false }],
     ['merge', 'https://github.com/someone/shop/pull/4', OWNER, { anyway: true }], ['pipeAck', 'https://github.com/someone/shop/pull/3', OWNER],
     ['flag', 'website', 'autoMerge', true]]);

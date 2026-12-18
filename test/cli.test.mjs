@@ -149,9 +149,19 @@ test('marshal reply goes to the question that had that number, also after the li
   assert.match(gone.stderr, /marshal status/);
 });
 
-test('marshal mcp answers on stdio with the one tool it has', () => {
+test('marshal money import reads a bank or app export into the ledger and says what it found', () => {
+  const file = join(home, 'Chase4321_Activity20261217.CSV');
+  writeFileSync(file, 'Transaction Date,Post Date,Description,Category,Type,Amount,Memo\n12/03/2026,12/04/2026,MAPLE GROCER,Groceries,Sale,-54.20,\n12/05/2026,12/05/2026,Payment Thank You-Mobile,,Payment,500.00,\n');
+  const r = marshal('money', 'import', file);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout.trim(), 'Chase export: 2 new, 0 updated, 0 already there from another source, 0 skipped, 1 account(s).');
+  assert.match(marshal('money', 'import', join(home, 'nope.csv')).stderr, /Usage: marshal money import <file>/);
+  assert.match(marshal('money', 'prompt').stdout, /^Sync my money to Marshal/);
+});
+
+test('marshal mcp answers on stdio with the tools it has', () => {
   const r = spawnSync('node', [join(root, 'bin', 'marshal.mjs'), 'mcp'], { encoding: 'utf8', env: { ...process.env, MARSHAL_HOME: home, MARSHAL_VAULT: vault },
     input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' });
   assert.equal(r.status, 0, r.stderr);
-  assert.deepEqual(JSON.parse(r.stdout.trim()).result.tools.map((t) => t.name), ['save_money_snapshot']);
+  assert.deepEqual(JSON.parse(r.stdout.trim()).result.tools.map((t) => t.name), ['money_sync_status', 'save_money_accounts', 'save_money_transactions', 'save_money_holdings', 'save_money_snapshot']);
 });

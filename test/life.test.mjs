@@ -333,6 +333,19 @@ test('coach: without a sheet it gets no connector, and it always sees the last d
   S.set('coach.sheetId', '');
 });
 
+test('the coach sees reminders due soon, then the open ones with no date, most important first', async () => {
+  S.set('privacy.reminders', true);
+  let seen;
+  const ask = async (o) => { seen = o; return { message: 'Up.' }; };
+  const list = [{ title: 'Someday: paint the fence', due: null, priority: 0 }, { title: 'Dentist', due: '2026-12-17T15:00:00Z', priority: 0 },
+    { title: 'Renew passport', due: null, priority: 1 }, { title: 'Spring cleaning', due: '2027-04-01T12:00:00Z', priority: 1 }];
+  const helper = async (cmd) => (cmd === 'reminders' ? list : []);
+  await A.runSpecialist('coach', { now: at('2026-12-16T13:00:00Z'), slot: '2026-12-16 07:00', helper, ask, ping: async () => {} });
+  const lines = seen.prompt.split('\n').filter((x) => /^- (Dentist|Renew|Someday|Spring)/.test(x));
+  assert.deepEqual(lines.map((x) => x.slice(2, 12)), ['Dentist (d', 'Renew pass', 'Someday: p'], 'a far-off dated one waits');
+  S.set('privacy.reminders', false);
+});
+
 test('a mail item names its amount with cents, and a whole amount without', () => {
   const now = new Date('2026-12-17T18:00:00Z');
   const line = (amount) => L.shortItem({ title: 'Electric bill due', amount, due: null }, now);

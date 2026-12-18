@@ -56,7 +56,7 @@ export function NeedsItem({ w, refresh, tag = true }: { w: Waiting; refresh: () 
         <div className="flex min-w-0 flex-1 gap-2.5">
           {lead && w.project ? (
             <span className="relative mt-px h-fit">
-              <ProjectMark id={w.project} name={lead[1]} />
+              <ProjectMark id={w.project} name={lead[1].replace(/\s+#\d+$/, '')} />
               {(w.urgent || !w.batch) && <span className={cn('absolute -top-0.5 -right-0.5 size-2 rounded-full ring-2 ring-card', w.urgent ? 'bg-destructive' : 'bg-signal')} />}
             </span>
           ) : <Dot tone={w.urgent ? 'bad' : w.batch ? 'neutral' : 'warn'} className="mt-[7px]" />}

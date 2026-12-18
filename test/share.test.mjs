@@ -200,7 +200,7 @@ test('money: a snapshot keeps numbers, masks account numbers, and drops what has
   assert.throws(() => M.cleanSnapshot(null, 'claude'), /No numbers/);
 });
 
-test('money: the Copilot route runs only when it is the source and money is on', async () => {
+test('money: the Copilot route runs only when Copilot is one of the sources and money is on', async () => {
   let asked = 0;
   const ask = async (o) => { asked++; assert.deepEqual(o.tools, M.BALANCE_TOOLS); return SNAP; };
   S.set('money.source', 'claude');
@@ -217,11 +217,12 @@ test('money: the Copilot route runs only when it is the source and money is on',
 
 // ---------- the local connector ----------
 
-test('mcp: lists one tool that only saves a snapshot', () => {
+test('mcp: lists the tools that tell what Marshal has and save money numbers, nothing else', () => {
   assert.equal(X.handle({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18' } }).result.serverInfo.name, 'marshal');
   assert.equal(X.handle({ jsonrpc: '2.0', method: 'notifications/initialized' }), null);
   const tools = X.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' }).result.tools;
-  assert.deepEqual(tools.map((t) => t.name), ['save_money_snapshot']);
+  assert.deepEqual(tools.map((t) => t.name), ['money_sync_status', 'save_money_accounts', 'save_money_transactions', 'save_money_holdings', 'save_money_snapshot']);
+  assert.ok(tools.every((t) => t.annotations.destructiveHint === false && t.annotations.openWorldHint === false));
   assert.equal(X.handle({ jsonrpc: '2.0', id: 3, method: 'nope' }).error.code, -32601);
   assert.equal(X.handle({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'run_shell' } }).error.code, -32602);
 });
